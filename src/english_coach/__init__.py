@@ -1,3 +1,5 @@
+from .blueprints import build_blueprints, write_blueprints
+from .io import read_jsonl, write_jsonl
 from .prompts import (
     COURSE_SYSTEM_PROMPT,
     FREE_SPEAK_SYSTEM_PROMPT,
@@ -24,9 +26,13 @@ __all__ = [
     "TASK_PHRASE_COACH",
     "VALID_TASKS",
     "__version__",
+    "build_blueprints",
     "build_chat_row",
     "build_course_prompt",
     "build_phrase_prompt",
     "build_rubric_prompt",
     "get_system_prompt",
+    "read_jsonl",
+    "write_blueprints",
+    "write_jsonl",
 ]
