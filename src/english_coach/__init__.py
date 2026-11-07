@@ -14,6 +14,7 @@ from .prompts import (
     build_rubric_prompt,
     get_system_prompt,
 )
+from .sanitizer import sanitize_blueprints
 
 __version__ = "0.1.0"
 
@@ -33,6 +34,7 @@ __all__ = [
     "build_rubric_prompt",
     "get_system_prompt",
     "read_jsonl",
+    "sanitize_blueprints",
     "write_blueprints",
     "write_jsonl",
 ]

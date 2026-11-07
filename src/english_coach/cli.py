@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .blueprints import DEFAULT_SEED, build_blueprints, write_blueprints
+from .io import read_jsonl, write_jsonl
+from .sanitizer import load_clean_pools, sanitize_blueprints
 
 
 def handle_blueprints(args: argparse.Namespace) -> int:
@@ -27,6 +29,28 @@ def handle_blueprints(args: argparse.Namespace) -> int:
     for split, path in written.items():
         print(f"Wrote {len(splits[split])} {split} blueprints -> {path}")
     return 0
+
+
+def handle_sanitize(args: argparse.Namespace) -> int:
+    train_rows = read_jsonl(args.train)
+    eval_rows = read_jsonl(args.eval)
+    pools = load_clean_pools(args.vocab, args.phrases)
+    clean_train, clean_eval, report = sanitize_blueprints(train_rows, eval_rows, pools, seed=args.seed)
+
+    train_out = args.train_out or args.train
+    eval_out = args.eval_out or args.eval
+    write_jsonl(train_out, clean_train)
+    write_jsonl(eval_out, clean_eval)
+
+    print(
+        f"Sanitized train ({len(report['train_replacements'])} replaced) -> {train_out}; "
+        f"eval ({len(report['eval_replacements'])} replaced) -> {eval_out}"
+    )
+    print(
+        f"Remaining flagged: train={report['remaining_train_flagged']}, "
+        f"eval={report['remaining_eval_flagged']}, id_overlap={report['id_overlap']}"
+    )
+    return 0 if report["clean"] else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -52,6 +76,16 @@ def build_parser() -> argparse.ArgumentParser:
     blueprints_cmd.add_argument("--train-speaking", type=int, default=1750)
     blueprints_cmd.add_argument("--train-phrase", type=int, default=750)
     blueprints_cmd.set_defaults(handler=handle_blueprints)
+
+    sanitize_cmd = subparsers.add_parser("sanitize")
+    sanitize_cmd.add_argument("--train", type=Path, required=True)
+    sanitize_cmd.add_argument("--eval", type=Path, required=True)
+    sanitize_cmd.add_argument("--vocab", type=Path, required=True)
+    sanitize_cmd.add_argument("--phrases", type=Path, required=True)
+    sanitize_cmd.add_argument("--train-out", type=Path, default=None)
+    sanitize_cmd.add_argument("--eval-out", type=Path, default=None)
+    sanitize_cmd.add_argument("--seed", type=int, default=202612)
+    sanitize_cmd.set_defaults(handler=handle_sanitize)
 
     return parser
 
