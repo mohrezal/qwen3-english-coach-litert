@@ -15,7 +15,7 @@ from .prompts import (
     get_system_prompt,
 )
 from .sanitizer import sanitize_blueprints
-from .validator import is_parseable_schema
+from .validator import is_parseable_schema, validate_file, validate_row
 
 __version__ = "0.1.0"
 
@@ -37,6 +37,8 @@ __all__ = [
     "is_parseable_schema",
     "read_jsonl",
     "sanitize_blueprints",
+    "validate_file",
+    "validate_row",
     "write_blueprints",
     "write_jsonl",
 ]

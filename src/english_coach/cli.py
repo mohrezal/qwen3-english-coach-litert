@@ -8,6 +8,23 @@ from pathlib import Path
 from .blueprints import DEFAULT_SEED, build_blueprints, write_blueprints
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
+from .validator import validate_file
+
+
+def handle_validate(args: argparse.Namespace) -> int:
+    reports = [validate_file(path) for path in args.paths]
+    total = sum(report["total_rows"] for report in reports)
+    passed = sum(report["passed_rows"] for report in reports)
+    errors = [f"{Path(report['path']).name}: {error}" for report in reports for error in report["errors"]]
+
+    if errors:
+        print(f"FAILED: {len(errors)} error(s) across {total} row(s) ({passed} passed):")
+        for error in errors[:50]:
+            print(f"  - {error}")
+        return 1
+
+    print(f"VALID: {passed}/{total} rows passed across {len(args.paths)} file(s).")
+    return 0
 
 
 def handle_blueprints(args: argparse.Namespace) -> int:
@@ -60,6 +77,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("-v", "--verbose", action="store_true")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    validate_cmd = subparsers.add_parser("validate")
+    validate_cmd.add_argument("paths", nargs="+", type=Path)
+    validate_cmd.set_defaults(handler=handle_validate)
 
     blueprints_cmd = subparsers.add_parser("blueprints")
     blueprints_cmd.add_argument("--vocab", type=Path, required=True)
