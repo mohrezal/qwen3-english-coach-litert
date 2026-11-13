@@ -17,6 +17,7 @@ from english_coach.prompts import (
 from english_coach.validator import (
     contains_target_term,
     expand_word_forms,
+    find_split_leakage,
     is_definition_copied,
     is_parseable_schema,
     validate_file,
@@ -165,6 +166,33 @@ class TestValidator(unittest.TestCase):
         self.assertEqual(report["total_rows"], 2)
         self.assertEqual(report["passed_rows"], 1)
         self.assertTrue(any("duplicate sentence" in error for error in report["errors"]))
+
+    def test_find_split_leakage_when_splits_overlap_reports_all_leak_types(self) -> None:
+        course_user = build_course_prompt(["Daily"], [{"term": "harbor"}, {"term": "ferry"}])
+        rubric_user = build_rubric_prompt("Work", "Q?", "same transcript here", word_count=3)
+        phrase_user = build_phrase_prompt("ask out", "Q?", "hello")
+        train_rows = [
+            build_chat_row("train-1", TASK_COURSE_GEN, course_user, "TITLE: Harbor View\n1. Ferry docked at harbor."),
+            build_chat_row("train-2", TASK_FREE_SPEAK_EVAL, rubric_user, "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain."),
+            build_chat_row("train-3", TASK_PHRASE_COACH, phrase_user, "USED: YES\nFEEDBACK: Clear.\nBETTER: I will ask her out tonight.", meta={"targetTerm": "ask out", "caseType": "natural_correct"}),
+        ]
+        eval_rows = [
+            build_chat_row("eval-1", TASK_COURSE_GEN, course_user, "TITLE: Another View\n1. Ferry left harbor."),
+            build_chat_row("eval-2", TASK_FREE_SPEAK_EVAL, rubric_user, "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain."),
+            build_chat_row("eval-3", TASK_PHRASE_COACH, phrase_user, "USED: YES\nFEEDBACK: Clear.\nBETTER: Let us ask him out today.", meta={"targetTerm": "ask out", "caseType": "natural_correct"}),
+        ]
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            train_path = Path(temp_dir) / "train.jsonl"
+            eval_path = Path(temp_dir) / "eval.jsonl"
+            train_path.write_text("\n".join(json.dumps(row) for row in train_rows) + "\n", encoding="utf-8")
+            eval_path.write_text("\n".join(json.dumps(row) for row in eval_rows) + "\n", encoding="utf-8")
+
+            leaks = find_split_leakage(train_path, eval_path)
+
+        self.assertTrue(any("vocab-set overlap" in leak for leak in leaks))
+        self.assertTrue(any("transcript overlap" in leak for leak in leaks))
+        self.assertTrue(any("phrase_coach key overlap" in leak for leak in leaks))
 
 
 if __name__ == "__main__":

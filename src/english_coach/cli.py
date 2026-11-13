@@ -8,10 +8,19 @@ from pathlib import Path
 from .blueprints import DEFAULT_SEED, build_blueprints, write_blueprints
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
-from .validator import validate_file
+from .validator import find_split_leakage, validate_file
 
 
 def handle_validate(args: argparse.Namespace) -> int:
+    if args.eval_file:
+        leaks = find_split_leakage(args.paths[0], args.eval_file)
+        if leaks:
+            print(f"LEAKAGE DETECTED ({len(leaks)}):")
+            for leak in leaks[:20]:
+                print(f"  - {leak}")
+            return 1
+        print("NO LEAKAGE: 0 overlapping IDs, prompts, vocab sets, transcripts, or phrase keys.")
+
     reports = [validate_file(path) for path in args.paths]
     total = sum(report["total_rows"] for report in reports)
     passed = sum(report["passed_rows"] for report in reports)
@@ -80,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate_cmd = subparsers.add_parser("validate")
     validate_cmd.add_argument("paths", nargs="+", type=Path)
+    validate_cmd.add_argument("--eval-file", type=Path, default=None)
     validate_cmd.set_defaults(handler=handle_validate)
 
     blueprints_cmd = subparsers.add_parser("blueprints")

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .io import read_jsonl
 from .lexicon import (
     BANNED_FLATTERY,
     IRREGULAR_VERBS,
@@ -508,3 +509,88 @@ def validate_file(path: Path) -> dict[str, Any]:
         "errors": errors,
         "passed": not errors,
     }
+
+
+def extract_course_signature(row: dict[str, Any]) -> tuple[str, ...] | None:
+    if row.get("task") != "course_gen":
+        return None
+
+    messages = row.get("messages") or []
+    if len(messages) >= 2:
+        items = parse_vocabulary_items(str(messages[1].get("content", "")))
+        if items:
+            return tuple(sorted(term.lower() for term, _ in items))
+
+    terms = row.get("terms") or []
+    if terms:
+        return tuple(sorted(str(item["term"]).strip().lower() for item in terms))
+
+    return None
+
+
+def extract_transcript_key(row: dict[str, Any]) -> str | None:
+    if row.get("task") != "free_speak_eval":
+        return None
+
+    messages = row.get("messages") or []
+    if len(messages) < 2:
+        return None
+
+    match = TRANSCRIPT_PATTERN.search(str(messages[1].get("content", "")))
+    return normalize_text(match.group(1)) if match else None
+
+
+def extract_phrase_key(row: dict[str, Any]) -> tuple[str, str] | None:
+    if row.get("task") != "phrase_coach":
+        return None
+
+    meta = row.get("meta") or {}
+    target = meta.get("targetTerm") or row.get("targetTerm")
+    case_type = meta.get("caseType") or row.get("caseType")
+    if target and case_type:
+        return (str(target).strip().lower(), str(case_type).strip().lower())
+
+    return None
+
+
+def find_split_leakage(train_path: Path, eval_path: Path) -> list[str]:
+    train_rows = read_jsonl(train_path)
+    train_ids = {str(row["id"]) for row in train_rows if row.get("id")}
+    train_prompts = {
+        normalize_text(str(row["messages"][1].get("content", "")))
+        for row in train_rows
+        if len(row.get("messages") or []) >= 2
+    }
+    train_course_sets = {
+        sig for row in train_rows if (sig := extract_course_signature(row)) is not None
+    }
+    train_transcripts = {
+        key for row in train_rows if (key := extract_transcript_key(row)) is not None
+    }
+    train_phrase_keys = {
+        key for row in train_rows if (key := extract_phrase_key(row)) is not None
+    }
+
+    leaks: list[str] = []
+    for row in read_jsonl(eval_path):
+        row_id = str(row.get("id", "<missing-id>"))
+        if row_id in train_ids:
+            leaks.append(f"id overlap: {row_id}")
+
+        messages = row.get("messages") or []
+        if len(messages) >= 2 and normalize_text(str(messages[1].get("content", ""))) in train_prompts:
+            leaks.append(f"prompt overlap: {row_id}")
+
+        course_sig = extract_course_signature(row)
+        if course_sig and course_sig in train_course_sets:
+            leaks.append(f"course_gen vocab-set overlap: {row_id}")
+
+        transcript_key = extract_transcript_key(row)
+        if transcript_key and transcript_key in train_transcripts:
+            leaks.append(f"transcript overlap: {row_id}")
+
+        phrase_key = extract_phrase_key(row)
+        if phrase_key and phrase_key in train_phrase_keys:
+            leaks.append(f"phrase_coach key overlap: {row_id} ({phrase_key[0]}, {phrase_key[1]})")
+
+    return leaks
