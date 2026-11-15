@@ -1,4 +1,5 @@
 from .blueprints import build_blueprints, write_blueprints
+from .curate import create_generator
 from .io import read_jsonl, write_jsonl
 from .prompts import (
     COURSE_SYSTEM_PROMPT,
@@ -33,6 +34,7 @@ __all__ = [
     "build_course_prompt",
     "build_phrase_prompt",
     "build_rubric_prompt",
+    "create_generator",
     "find_split_leakage",
     "get_system_prompt",
     "is_parseable_schema",

@@ -39,6 +39,14 @@ PHRASE_COACH_SYSTEM_PROMPT = (
     "target phrase naturally and give one crisp spoken rewrite."
 )
 
+GENERATION_SYSTEM_INSTRUCTION = (
+    "You are a strict, calm, and clear spoken-English teacher and senior speaking examiner "
+    "generating high-quality structured JSON arrays for training data curation. Hold high "
+    "standards honestly with zero hollow flattery or exclamation marks, yet sound warm, "
+    "patient, and respectful — never cold, harsh, or scolding. Follow every formatting rule "
+    "and schema strictly. Return ONLY one raw valid JSON array (no markdown fences, no commentary)."
+)
+
 SYSTEM_PROMPTS = {
     TASK_COURSE_GEN: COURSE_SYSTEM_PROMPT,
     TASK_FREE_SPEAK_EVAL: FREE_SPEAK_SYSTEM_PROMPT,
