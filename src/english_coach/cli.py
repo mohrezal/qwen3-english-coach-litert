@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from .blueprints import DEFAULT_SEED, build_blueprints, write_blueprints
+from .curate import create_generator, curate_blueprints
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
 from .validator import find_split_leakage, validate_file
@@ -79,6 +80,37 @@ def handle_sanitize(args: argparse.Namespace) -> int:
     return 0 if report["clean"] else 1
 
 
+def handle_curate(args: argparse.Namespace) -> int:
+    generator_fn = create_generator(
+        provider=args.provider,
+        model=args.model,
+        base_url=args.base_url,
+        api_key_env=args.api_key_env,
+        timeout_seconds=args.timeout_sec,
+        temperature=args.temperature,
+        stream=not args.no_stream,
+    )
+    summary = curate_blueprints(
+        generator_fn=generator_fn,
+        blueprints=read_jsonl(args.blueprints),
+        output_dir=args.output_dir,
+        split=args.split,
+        batch_size=args.batch_size,
+        chunk_size=args.chunk_size,
+        max_workers=args.max_workers,
+        max_validation_retries=args.max_retries,
+        resume=not args.no_resume,
+    )
+    print(
+        f"Curated {summary['passed']}/{summary['total']} rows across "
+        f"{len(summary['shards'])} shard(s). Usage: {summary['usage']}"
+    )
+    if summary["failed_shards"]:
+        print(f"Incomplete shards: {', '.join(summary['failed_shards'])}")
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="english-coach",
@@ -117,6 +149,24 @@ def build_parser() -> argparse.ArgumentParser:
     sanitize_cmd.add_argument("--eval-out", type=Path, default=None)
     sanitize_cmd.add_argument("--seed", type=int, default=202612)
     sanitize_cmd.set_defaults(handler=handle_sanitize)
+
+    curate_cmd = subparsers.add_parser("curate")
+    curate_cmd.add_argument("--blueprints", type=Path, required=True)
+    curate_cmd.add_argument("--output-dir", type=Path, required=True)
+    curate_cmd.add_argument("--split", default="train")
+    curate_cmd.add_argument("--provider", choices=("gemini", "openai", "openrouter", "openai-compatible"), default="gemini")
+    curate_cmd.add_argument("--model", default="gemini-2.5-flash")
+    curate_cmd.add_argument("--base-url", default=None)
+    curate_cmd.add_argument("--api-key-env", default=None)
+    curate_cmd.add_argument("--batch-size", type=int, default=30)
+    curate_cmd.add_argument("--chunk-size", type=int, default=5)
+    curate_cmd.add_argument("--max-workers", type=int, default=4)
+    curate_cmd.add_argument("--max-retries", type=int, default=2)
+    curate_cmd.add_argument("--timeout-sec", type=int, default=120)
+    curate_cmd.add_argument("--temperature", type=float, default=0.7)
+    curate_cmd.add_argument("--no-stream", action="store_true")
+    curate_cmd.add_argument("--no-resume", action="store_true")
+    curate_cmd.set_defaults(handler=handle_curate)
 
     return parser
 

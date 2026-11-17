@@ -160,3 +160,104 @@ def build_chat_row(
             {"role": "assistant", "content": assistant_message.strip()},
         ],
     }
+
+
+def build_course_generation_prompt(blueprint: dict[str, Any]) -> str:
+    term_lines = []
+    for index, term in enumerate(blueprint["terms"], start=1):
+        definition = term.get("definition")
+        if definition:
+            term_lines.append(f"{index}. {term['term']} — hint: {definition}")
+        else:
+            term_lines.append(f"{index}. {term['term']}")
+
+    return (
+        "You are creating high-quality structured synthetic training data for an English speaking coach.\n"
+        f"ID: {blueprint['id']} | Setting: {blueprint['setting']} | Target CEFR: {blueprint['level']} | Tone: {blueprint['tone']}\n"
+        f"Write a calm, crisp 2-to-6-word TITLE (no trailing punctuation, no quotes) and exactly {len(blueprint['terms'])} "
+        "numbered natural, idiomatic spoken American English sentences (6 to 10 words each), one per item in exact order.\n"
+        "Hard rules:\n"
+        "- Calm, warm, natural everyday speech: never stiff, textbook, dramatic, or definition-like.\n"
+        "- Vary sentence openings: do not start more than 2 sentences in this lesson with the same word.\n"
+        "- Use each target item naturally (standard verb inflections or 1-2 word separable object allowed).\n"
+        "- Never repeat or paraphrase the meaning hint as a definition.\n"
+        "- Use contractions (I'm, didn't, we'll, it's) when natural.\n"
+        "- Spell out numbers; NO digits, slashes, abbreviations (e.g., etc., Mr., a.m.), smart quotes, or markdown.\n"
+        "- Every sentence must end cleanly with '.', '?', or '!'.\n"
+        "- Return ONLY strict JSON (no markdown fences) with exact keys:\n"
+        f'{{"id": "{blueprint["id"]}", "assistantOutput": "TITLE: <2-6 words, no trailing punctuation>\\n1. <sentence>\\n..."}}\n\n'
+        "Items:\n" + "\n".join(term_lines)
+    )
+
+
+def build_rubric_generation_prompt(blueprint: dict[str, Any]) -> str:
+    target_band = blueprint["targetBand"]
+    upgrade_range = "2 to 4" if target_band <= 6.0 else "1 to 3 precision"
+
+    return (
+        "You are a calm, strict senior speaking examiner creating high-quality synthetic training data "
+        "for structured spoken-English rubric evaluation.\n"
+        f'ID: {blueprint["id"]} | Topic ({blueprint["topicTitle"]}): "{blueprint["question"]}"\n'
+        f"Target learner band: {target_band} | Target length: ~{blueprint['targetWords']} words\n"
+        f"Error profile to inject realistically: {blueprint['flawProfile']}\n\n"
+        "Step 1: Write a realistic raw UNPUNCTUATED lowercase ASR-style transcript (no periods/commas) "
+        "plus realistic fillerCount and pauseCount.\n"
+        "Step 2: Grade strictly and calmly using official public IELTS Speaking Descriptors (GRA & LR). "
+        "Never inflate short, repetitive, or error-prone answers.\n"
+        "Hard coaching rules:\n"
+        "- Strict, calm, and kind tone: hold high standards honestly (never inflate scores or gloss over errors, "
+        "never use hollow flattery or exclamation marks), yet always sound warm, patient, and respectful.\n"
+        "- GRA_BAND and LR_BAND must be whole integers 4, 5, 6, 7, 8, or 9 (never decimals like 5.5 or 6.0).\n"
+        "- VERDICT and SHORT REASON must NEVER contain 'IELTS', 'band', or numeric scores, and NEVER use praise "
+        "like 'great job', 'solid attempt', 'almost there', or 'keep practicing'.\n"
+        f"- Give {upgrade_range} upgrades ordered strictly: real grammar errors first (tense, articles, "
+        "prepositions, agreement), then weak or vague word choice, then natural flow.\n"
+        "- Every ORIGINAL quote inside UPGRADES must copy an exact substring verbatim from the transcript.\n"
+        "- Every IMPROVED rewrite must genuinely change ORIGINAL and stay under 14 natural spoken words.\n"
+        "- Every SHORT REASON must calmly explain the exact grammar rule or collocation in 4 to 14 words "
+        "(never generic filler like 'more natural' or 'sounds better' alone).\n"
+        "- No smart quotes, em dashes, or markdown.\n"
+        "- Return ONLY strict JSON (no markdown fences) with exact keys:\n"
+        f'{{"id": "{blueprint["id"]}", "transcript": "<unpunctuated lowercase transcript>", '
+        '"wordCount": <int>, "fillerCount": <int>, "pauseCount": <int>, '
+        '"assistantOutput": "GRA_BAND: <integer 4-9, NO decimals>\\nLR_BAND: <integer 4-9, NO decimals>\\n'
+        "VERDICT: <one calm, honest sentence naming the exact next fix>\\nUPGRADES:\\n"
+        '<Grammar|Word Choice|Natural Flow> | <verbatim original> -> <improved> | <4-14 word specific reason>"}\n'
+    )
+
+
+def build_phrase_generation_prompt(blueprint: dict[str, Any]) -> str:
+    case_type = blueprint["caseType"]
+    expected_used = "YES" if case_type == "natural_correct" else "NO"
+
+    return (
+        "You are a calm, strict spoken-English coach creating high-quality synthetic training data "
+        "for natural phrase-usage feedback.\n"
+        f"ID: {blueprint['id']} | Target phrase: {blueprint['targetTerm']} | Setting: {blueprint['setting']}\n"
+        f"Case: {case_type} (natural_correct | awkward_grammar | wrong_meaning | missing_phrase)\n"
+        "Step 1: Write a realistic 1-sentence partner prompt and a realistic learner spoken reply "
+        f"(unpunctuated lowercase ASR style) matching Case='{case_type}'.\n"
+        "Step 2: Produce strict, calm, and clear assistantOutput:\n"
+        f"- USED MUST be '{expected_used}' (YES only for natural_correct; NO for awkward_grammar, wrong_meaning, or missing_phrase).\n"
+        "- FEEDBACK: one warm, calm, clear sentence (<=150 chars, zero hollow flattery, zero exclamation marks) "
+        "that explains the exact meaning, grammar, or usage rule.\n"
+        "- BETTER: one crisp, natural 6-to-13-word spoken American English sentence using the target phrase naturally.\n"
+        "- No smart quotes, em dashes, digits, abbreviations, or markdown.\n"
+        "- Return ONLY strict JSON (no markdown fences) with exact keys:\n"
+        f'{{"id": "{blueprint["id"]}", "partnerSetup": "<1 sentence>", '
+        '"learnerSaid": "<unpunctuated lowercase reply>", '
+        f'"assistantOutput": "USED: {expected_used}\\nFEEDBACK: <one calm, clear sentence>\\n'
+        'BETTER: <6-13 word spoken sentence using target phrase>"}}'
+    )
+
+
+def build_generation_prompt(blueprint: dict[str, Any]) -> str:
+    task = blueprint["task"]
+    if task == TASK_COURSE_GEN:
+        return build_course_generation_prompt(blueprint)
+    if task == TASK_FREE_SPEAK_EVAL:
+        return build_rubric_generation_prompt(blueprint)
+    if task == TASK_PHRASE_COACH:
+        return build_phrase_generation_prompt(blueprint)
+
+    raise ValueError(f"Unknown task {task!r} for blueprint {blueprint.get('id')}")

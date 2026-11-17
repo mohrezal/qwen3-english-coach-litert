@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import logging
 import os
@@ -8,11 +9,28 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any
 
-from .prompts import GENERATION_SYSTEM_INSTRUCTION
+from .io import read_jsonl, write_jsonl_atomic
+from .prompts import (
+    GENERATION_SYSTEM_INSTRUCTION,
+    TASK_COURSE_GEN,
+    TASK_FREE_SPEAK_EVAL,
+    TASK_PHRASE_COACH,
+    build_chat_row,
+    build_course_prompt,
+    build_generation_prompt,
+    build_phrase_prompt,
+    build_rubric_prompt,
+)
+from .validator import count_words, extract_course_sentences, validate_row
 
 logger = logging.getLogger(__name__)
+
+CODE_FENCE_PATTERN = re.compile(r"^\s*```(?:json)?\s*\n?(.*?)\n?```\s*$", re.DOTALL | re.IGNORECASE)
+THINK_PATTERN = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+BAND_DECIMAL_PATTERN = re.compile(r"^(GRA_BAND|LR_BAND):\s*([4-9])(?:\.\d+)?\s*$", re.MULTILINE)
 
 GeneratorFn = Callable[[str], tuple[str, dict[str, int]]]
 
@@ -284,3 +302,342 @@ def create_generator(
         )
 
     raise ValueError(f"Unsupported provider {provider!r}")
+
+
+def strip_response_wrappers(text: str) -> str:
+    cleaned = THINK_PATTERN.sub("", text or "").strip()
+    match = CODE_FENCE_PATTERN.match(cleaned)
+    return match.group(1).strip() if match else cleaned
+
+
+def parse_json_array(text: str) -> list[dict[str, Any]]:
+    data = json.loads(strip_response_wrappers(text))
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if isinstance(data, dict) and isinstance(data.get("items"), list):
+        return [item for item in data["items"] if isinstance(item, dict)]
+    if isinstance(data, dict) and "id" in data:
+        return [data]
+
+    raise ValueError("Expected JSON array of objects from provider.")
+
+
+def normalize_band_integers(text: str) -> str:
+    return BAND_DECIMAL_PATTERN.sub(
+        lambda match: f"{match.group(1)}: {max(4, min(9, int(match.group(2))))}",
+        text,
+    )
+
+
+def payload_to_chat_row(
+    blueprint: dict[str, Any],
+    payload: dict[str, Any],
+    enable_thinking: bool = False,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    row_id = str(blueprint["id"])
+    task = str(blueprint["task"])
+    errors: list[str] = []
+
+    if not isinstance(payload, dict):
+        return None, [f"{row_id}: payload must be a JSON object"]
+
+    if payload.get("id") is not None and str(payload.get("id")) != row_id:
+        errors.append(f"{row_id}: payload id mismatch ({payload.get('id')!r})")
+
+    assistant = payload.get("assistantOutput")
+    if not isinstance(assistant, str) or not assistant.strip():
+        errors.append(f"{row_id}: missing non-empty string 'assistantOutput'")
+        return None, errors
+    assistant = assistant.strip()
+
+    if task == TASK_COURSE_GEN:
+        user = build_course_prompt(blueprint["decks"], blueprint["terms"], enable_thinking=enable_thinking)
+        meta = {"level": blueprint["level"], "setting": blueprint["setting"], "tone": blueprint["tone"]}
+        return build_chat_row(row_id, task, user, assistant, meta=meta), errors
+
+    if task == TASK_FREE_SPEAK_EVAL:
+        transcript = payload.get("transcript")
+        if not isinstance(transcript, str) or not transcript.strip():
+            errors.append(f"{row_id}: missing non-empty string 'transcript'")
+            return None, errors
+
+        clean_transcript = re.sub(r"\s+", " ", transcript).strip()
+        measured_words = count_words(clean_transcript)
+        reported_words = payload.get("wordCount")
+        word_count = reported_words if isinstance(reported_words, int) and abs(reported_words - measured_words) <= 5 else measured_words
+        fillers = payload.get("fillerCount")
+        pauses = payload.get("pauseCount")
+        filler_count = fillers if isinstance(fillers, int) and fillers >= 0 else 0
+        pause_count = pauses if isinstance(pauses, int) and pauses >= 0 else 0
+
+        user = build_rubric_prompt(
+            topic_title=blueprint["topicTitle"],
+            question=blueprint["question"],
+            transcript=clean_transcript,
+            word_count=word_count,
+            filler_count=filler_count,
+            pause_count=pause_count,
+        )
+        meta = {"targetBand": blueprint["targetBand"], "topicTitle": blueprint["topicTitle"]}
+        return build_chat_row(row_id, task, user, normalize_band_integers(assistant), meta=meta), errors
+
+    if task == TASK_PHRASE_COACH:
+        partner = payload.get("partnerSetup")
+        learner = payload.get("learnerSaid")
+        if not isinstance(partner, str) or not partner.strip():
+            errors.append(f"{row_id}: missing non-empty string 'partnerSetup'")
+        if not isinstance(learner, str) or not learner.strip():
+            errors.append(f"{row_id}: missing non-empty string 'learnerSaid'")
+        if errors:
+            return None, errors
+
+        user = build_phrase_prompt(
+            blueprint["targetTerm"],
+            re.sub(r"\s+", " ", partner).strip(),
+            re.sub(r"\s+", " ", learner).strip(),
+        )
+        meta = {"targetTerm": blueprint["targetTerm"], "caseType": blueprint["caseType"]}
+        return build_chat_row(row_id, task, user, assistant, meta=meta), errors
+
+    errors.append(f"{row_id}: unknown task {task!r}")
+    return None, errors
+
+
+def build_chunk_prompt(
+    shard_id: str,
+    task: str,
+    blueprints: list[dict[str, Any]],
+    prior_errors: dict[str, list[str]],
+) -> str:
+    sections = [
+        f"SHARD: {shard_id} | TASK: {task} | ITEMS: {len(blueprints)}",
+        'Return ONLY ONE raw valid JSON array containing exactly one object per item below, preserving each exact "id".',
+        "No markdown fences, no commentary outside the JSON array.",
+        "",
+    ]
+
+    for index, blueprint in enumerate(blueprints, start=1):
+        row_id = str(blueprint["id"])
+        sections.append(f"=== ITEM {index}/{len(blueprints)}: {row_id} ===")
+        sections.append(build_generation_prompt(blueprint))
+        errors = prior_errors.get(row_id)
+        if errors:
+            sections.append("FIX THESE PREVIOUS VALIDATION ERROR(S) FOR THIS ITEM:")
+            for error in errors:
+                sections.append(f"  - {error}")
+        sections.append("")
+
+    return "\n".join(sections)
+
+
+def collect_existing_sentences(output_dir: Path, exclude_shard_id: str) -> set[str]:
+    if not output_dir.exists():
+        return set()
+
+    excluded = f"{exclude_shard_id}.jsonl"
+    seen: set[str] = set()
+    for path in sorted(output_dir.glob("*.jsonl")):
+        if path.name == excluded:
+            continue
+        for row in read_jsonl(path):
+            seen.update(extract_course_sentences(row))
+
+    return seen
+
+
+def run_chunk(
+    generator_fn: GeneratorFn,
+    shard_id: str,
+    task: str,
+    chunk: list[dict[str, Any]],
+    prior_errors: dict[str, list[str]],
+) -> tuple[dict[str, dict[str, Any]], dict[str, int]]:
+    prompt = build_chunk_prompt(shard_id, task, chunk, prior_errors)
+    raw_text, usage = generator_fn(prompt)
+    items = parse_json_array(raw_text)
+    mapped = {
+        item["id"].strip(): item
+        for item in items
+        if isinstance(item.get("id"), str) and item["id"].strip()
+    }
+    return mapped, usage
+
+
+def fetch_chunks(
+    generator_fn: GeneratorFn,
+    shard_id: str,
+    chunks: list[tuple[str, list[dict[str, Any]]]],
+    prior_errors: dict[str, list[str]],
+    max_workers: int,
+) -> tuple[dict[str, dict[str, Any]], dict[str, int]]:
+    payloads: dict[str, dict[str, Any]] = {}
+    usage = empty_usage()
+
+    if max_workers <= 1 or len(chunks) <= 1:
+        for task, chunk in chunks:
+            try:
+                mapped, chunk_usage = run_chunk(generator_fn, shard_id, task, chunk, prior_errors)
+                payloads.update(mapped)
+                usage = merge_usage(usage, chunk_usage)
+            except (ValueError, json.JSONDecodeError) as error:
+                for blueprint in chunk:
+                    prior_errors[str(blueprint["id"])] = [f"invalid JSON array from provider: {error}"]
+        return payloads, usage
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(run_chunk, generator_fn, shard_id, task, chunk, prior_errors): chunk
+            for task, chunk in chunks
+        }
+        for future in concurrent.futures.as_completed(futures):
+            chunk = futures[future]
+            try:
+                mapped, chunk_usage = future.result()
+                payloads.update(mapped)
+                usage = merge_usage(usage, chunk_usage)
+            except (ValueError, json.JSONDecodeError) as error:
+                for blueprint in chunk:
+                    prior_errors[str(blueprint["id"])] = [f"invalid JSON array from provider: {error}"]
+
+    return payloads, usage
+
+
+def curate_shard(
+    generator_fn: GeneratorFn,
+    shard_id: str,
+    blueprints: list[dict[str, Any]],
+    output_dir: Path,
+    chunk_size: int = 5,
+    max_workers: int = 4,
+    max_validation_retries: int = 2,
+    enable_thinking: bool = False,
+    resume: bool = True,
+) -> dict[str, Any]:
+    output_path = output_dir / f"{shard_id}.jsonl"
+    if resume and output_path.exists():
+        count = len(read_jsonl(output_path))
+        logger.info("Shard skipped. shard=%s rows=%d", shard_id, count)
+        return {
+            "shard_id": shard_id,
+            "passed": count,
+            "total": len(blueprints),
+            "failed_ids": (),
+            "output_path": str(output_path),
+            "usage": empty_usage(),
+        }
+
+    seen_sentences = collect_existing_sentences(output_dir, shard_id)
+    seen_ids: set[str] = set()
+    accepted: dict[str, dict[str, Any]] = {}
+    prior_errors: dict[str, list[str]] = {}
+    pending = list(blueprints)
+    usage = empty_usage()
+
+    for attempt in range(max_validation_retries + 1):
+        if not pending:
+            break
+
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for blueprint in pending:
+            grouped.setdefault(str(blueprint["task"]), []).append(blueprint)
+
+        chunks = [
+            (task, items[start : start + chunk_size])
+            for task, items in grouped.items()
+            for start in range(0, len(items), chunk_size)
+        ]
+        payloads, attempt_usage = fetch_chunks(generator_fn, shard_id, chunks, prior_errors, max_workers)
+        usage = merge_usage(usage, attempt_usage)
+
+        next_pending: list[dict[str, Any]] = []
+        for blueprint in pending:
+            row_id = str(blueprint["id"])
+            payload = payloads.get(row_id)
+            if payload is None:
+                prior_errors.setdefault(row_id, [f"{row_id}: missing from provider JSON array"])
+                next_pending.append(blueprint)
+                continue
+
+            row, conversion_errors = payload_to_chat_row(blueprint, payload, enable_thinking=enable_thinking)
+            if conversion_errors or row is None:
+                prior_errors[row_id] = conversion_errors
+                next_pending.append(blueprint)
+                continue
+
+            validation_errors = validate_row(row, existing_sentences=seen_sentences, existing_ids=seen_ids)
+            if validation_errors:
+                prior_errors[row_id] = validation_errors
+                next_pending.append(blueprint)
+                continue
+
+            seen_sentences.update(extract_course_sentences(row))
+            seen_ids.add(row_id)
+            accepted[row_id] = row
+            prior_errors.pop(row_id, None)
+
+        pending = next_pending
+        if pending:
+            logger.info(
+                "Shard retry scheduled. shard=%s attempt=%d accepted=%d total=%d remaining=%d",
+                shard_id,
+                attempt + 1,
+                len(accepted),
+                len(blueprints),
+                len(pending),
+            )
+
+    ordered = [accepted[str(item["id"])] for item in blueprints if str(item["id"]) in accepted]
+    failed_ids = tuple(str(item["id"]) for item in pending)
+    saved_path: str | None = None
+    if not failed_ids:
+        write_jsonl_atomic(output_path, ordered)
+        saved_path = str(output_path)
+
+    return {
+        "shard_id": shard_id,
+        "passed": len(ordered),
+        "total": len(blueprints),
+        "failed_ids": failed_ids,
+        "output_path": saved_path,
+        "usage": usage,
+    }
+
+
+def curate_blueprints(
+    generator_fn: GeneratorFn,
+    blueprints: list[dict[str, Any]],
+    output_dir: Path,
+    split: str = "train",
+    batch_size: int = 30,
+    chunk_size: int = 5,
+    max_workers: int = 4,
+    max_validation_retries: int = 2,
+    enable_thinking: bool = False,
+    resume: bool = True,
+) -> dict[str, Any]:
+    shards = [
+        curate_shard(
+            generator_fn=generator_fn,
+            shard_id=f"{split}_{start // batch_size + 1:03d}",
+            blueprints=blueprints[start : start + batch_size],
+            output_dir=output_dir,
+            chunk_size=chunk_size,
+            max_workers=max_workers,
+            max_validation_retries=max_validation_retries,
+            enable_thinking=enable_thinking,
+            resume=resume,
+        )
+        for start in range(0, len(blueprints), batch_size)
+    ]
+
+    usage = empty_usage()
+    for shard in shards:
+        usage = merge_usage(usage, shard["usage"])
+
+    return {
+        "shards": tuple(shards),
+        "passed": sum(shard["passed"] for shard in shards),
+        "total": sum(shard["total"] for shard in shards),
+        "failed_shards": tuple(shard["shard_id"] for shard in shards if shard["failed_ids"]),
+        "usage": usage,
+    }

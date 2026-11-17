@@ -12,6 +12,7 @@ from english_coach.prompts import (
     VALID_TASKS,
     build_chat_row,
     build_course_prompt,
+    build_generation_prompt,
     build_phrase_prompt,
     build_rubric_prompt,
     get_system_prompt,
@@ -80,6 +81,44 @@ class TestPrompts(unittest.TestCase):
 
         self.assertEqual([msg["role"] for msg in row["messages"]], ["system", "user", "assistant"])
         self.assertEqual(row["messages"][2]["content"], "USED: YES\nFEEDBACK: Clear.\nBETTER: Ok.")
+
+    def test_build_generation_prompt_when_valid_blueprint_formats_each_task(self) -> None:
+        course_prompt = build_generation_prompt(
+            {
+                "id": "course-1",
+                "task": TASK_COURSE_GEN,
+                "setting": "at a cafe",
+                "level": "B1",
+                "tone": "friendly",
+                "terms": [{"term": "umbrella", "definition": "rain shield"}],
+            }
+        )
+        rubric_prompt = build_generation_prompt(
+            {
+                "id": "rubric-1",
+                "task": TASK_FREE_SPEAK_EVAL,
+                "topicTitle": "Work",
+                "question": "How do you focus?",
+                "targetBand": 5.5,
+                "targetWords": 70,
+                "flawProfile": "minor tense errors",
+            }
+        )
+        phrase_prompt = build_generation_prompt(
+            {
+                "id": "phrase-1",
+                "task": TASK_PHRASE_COACH,
+                "targetTerm": "ask out",
+                "setting": "at a cafe",
+                "caseType": "natural_correct",
+            }
+        )
+
+        self.assertIn("course-1", course_prompt)
+        self.assertIn("umbrella", course_prompt)
+        self.assertIn("2 to 4", rubric_prompt)
+        self.assertIn("VERDICT", rubric_prompt)
+        self.assertIn("USED: YES", phrase_prompt)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 from .blueprints import build_blueprints, write_blueprints
-from .curate import create_generator
-from .io import read_jsonl, write_jsonl
+from .curate import create_generator, curate_blueprints, curate_shard
+from .io import read_jsonl, write_jsonl, write_jsonl_atomic
 from .prompts import (
     COURSE_SYSTEM_PROMPT,
     FREE_SPEAK_SYSTEM_PROMPT,
@@ -11,6 +11,7 @@ from .prompts import (
     VALID_TASKS,
     build_chat_row,
     build_course_prompt,
+    build_generation_prompt,
     build_phrase_prompt,
     build_rubric_prompt,
     get_system_prompt,
@@ -32,9 +33,12 @@ __all__ = [
     "build_blueprints",
     "build_chat_row",
     "build_course_prompt",
+    "build_generation_prompt",
     "build_phrase_prompt",
     "build_rubric_prompt",
     "create_generator",
+    "curate_blueprints",
+    "curate_shard",
     "find_split_leakage",
     "get_system_prompt",
     "is_parseable_schema",
@@ -44,4 +48,5 @@ __all__ = [
     "validate_row",
     "write_blueprints",
     "write_jsonl",
+    "write_jsonl_atomic",
 ]
