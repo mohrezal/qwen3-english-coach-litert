@@ -9,6 +9,7 @@ from pathlib import Path
 from english_coach.cli import main
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+EVAL_DATASET = REPO_ROOT / "data" / "eval.jsonl"
 SAMPLE_VOCAB = REPO_ROOT / "examples" / "seeds" / "core_vocab.json"
 SAMPLE_PHRASES = REPO_ROOT / "examples" / "seeds" / "phrases.json"
 
@@ -19,6 +20,28 @@ class TestCLI(unittest.TestCase):
         with contextlib.redirect_stdout(buffer):
             code = main(arguments)
         return code, buffer.getvalue()
+
+    def test_validate_when_eval_dataset_passed_reports_all_valid(self) -> None:
+        code, output = self.run_cli(["validate", str(EVAL_DATASET)])
+
+        self.assertEqual(code, 0)
+        self.assertIn("VALID: 200/200 rows passed", output)
+
+    def test_validate_when_train_and_eval_checked_reports_no_leakage(self) -> None:
+        lines = [line for line in EVAL_DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
+        midpoint = len(lines) // 2
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_train = Path(temp_dir) / "temp_train.jsonl"
+            temp_eval = Path(temp_dir) / "temp_eval.jsonl"
+            temp_train.write_text("\n".join(lines[:midpoint]) + "\n", encoding="utf-8")
+            temp_eval.write_text("\n".join(lines[midpoint:]) + "\n", encoding="utf-8")
+
+            code, output = self.run_cli(["validate", str(temp_train), str(temp_eval), "--eval-file", str(temp_eval)])
+
+        self.assertEqual(code, 0)
+        self.assertIn("NO LEAKAGE", output)
+        self.assertIn("VALID: 200/200 rows passed", output)
 
     def test_blueprints_and_sanitize_when_run_together_leave_zero_flagged_terms(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
