@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from collections.abc import Sequence
 from pathlib import Path
 
 from .blueprints import DEFAULT_SEED, build_blueprints, write_blueprints
 from .curate import create_generator, curate_blueprints
+from .evaluate import (
+    compare_predictions,
+    evaluate_predictions,
+    render_comparison_markdown,
+    render_evaluation_markdown,
+)
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
 from .validator import find_split_leakage, validate_file
@@ -111,6 +118,27 @@ def handle_curate(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_evaluate(args: argparse.Namespace) -> int:
+    report = evaluate_predictions(args.predictions, args.reference, args.label, band_source=args.band_source)
+    output = json.dumps(report, indent=2) if args.format == "json" else render_evaluation_markdown(report)
+    print(output)
+    return 0
+
+
+def handle_compare(args: argparse.Namespace) -> int:
+    comparison = compare_predictions(
+        args.baseline,
+        args.tuned,
+        args.reference,
+        args.baseline_label,
+        args.tuned_label,
+        band_source=args.band_source,
+    )
+    output = json.dumps(comparison, indent=2) if args.format == "json" else render_comparison_markdown(comparison)
+    print(output)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="english-coach",
@@ -167,6 +195,24 @@ def build_parser() -> argparse.ArgumentParser:
     curate_cmd.add_argument("--no-stream", action="store_true")
     curate_cmd.add_argument("--no-resume", action="store_true")
     curate_cmd.set_defaults(handler=handle_curate)
+
+    evaluate_cmd = subparsers.add_parser("evaluate")
+    evaluate_cmd.add_argument("predictions", type=Path)
+    evaluate_cmd.add_argument("--reference", type=Path, default=None)
+    evaluate_cmd.add_argument("--label", default=None)
+    evaluate_cmd.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    evaluate_cmd.add_argument("--band-source", choices=("target", "reference"), default="target")
+    evaluate_cmd.set_defaults(handler=handle_evaluate)
+
+    compare_cmd = subparsers.add_parser("compare")
+    compare_cmd.add_argument("baseline", type=Path)
+    compare_cmd.add_argument("tuned", type=Path)
+    compare_cmd.add_argument("--reference", type=Path, default=None)
+    compare_cmd.add_argument("--baseline-label", default="Base")
+    compare_cmd.add_argument("--tuned-label", default="Fine-tuned")
+    compare_cmd.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    compare_cmd.add_argument("--band-source", choices=("target", "reference"), default="target")
+    compare_cmd.set_defaults(handler=handle_compare)
 
     return parser
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -96,6 +97,19 @@ class TestCLI(unittest.TestCase):
         self.assertIn("Wrote 10 eval blueprints", bp_output)
         self.assertEqual(san_code, 0)
         self.assertIn("Remaining flagged: train=0, eval=0, id_overlap=0", san_output)
+
+    def test_evaluate_and_compare_when_json_format_selected_return_valid_json(self) -> None:
+        eval_code, eval_output = self.run_cli(["evaluate", str(EVAL_DATASET), "--format", "json"])
+        cmp_code, cmp_output = self.run_cli(["compare", str(EVAL_DATASET), str(EVAL_DATASET), "--format", "json"])
+
+        report = json.loads(eval_output)
+        comparison = json.loads(cmp_output)
+
+        self.assertEqual(eval_code, 0)
+        self.assertEqual(report["strict_pass"], 200)
+        self.assertEqual(report["parseable"], 200)
+        self.assertEqual(cmp_code, 0)
+        self.assertEqual(comparison["deltas"]["strict_pp"], 0.0)
 
 
 if __name__ == "__main__":
