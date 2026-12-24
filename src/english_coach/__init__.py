@@ -23,6 +23,7 @@ from .prompts import (
     get_system_prompt,
 )
 from .sanitizer import sanitize_blueprints
+from .train import build_sft_args, load_run_config, train_and_merge
 from .validator import find_split_leakage, is_parseable_schema, validate_file, validate_row
 
 __version__ = "0.1.0"
@@ -42,6 +43,7 @@ __all__ = [
     "build_generation_prompt",
     "build_phrase_prompt",
     "build_rubric_prompt",
+    "build_sft_args",
     "compare_predictions",
     "create_generator",
     "curate_blueprints",
@@ -50,10 +52,12 @@ __all__ = [
     "find_split_leakage",
     "get_system_prompt",
     "is_parseable_schema",
+    "load_run_config",
     "read_jsonl",
     "render_comparison_markdown",
     "render_evaluation_markdown",
     "sanitize_blueprints",
+    "train_and_merge",
     "validate_file",
     "validate_row",
     "write_blueprints",

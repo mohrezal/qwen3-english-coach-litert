@@ -16,6 +16,7 @@ from .evaluate import (
 )
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
+from .train import load_run_config, train_and_merge
 from .validator import find_split_leakage, validate_file
 
 
@@ -139,6 +140,12 @@ def handle_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_train(args: argparse.Namespace) -> int:
+    merged_dir = train_and_merge(load_run_config(args.config), args.train, args.eval, args.predictions_out)
+    print(f"Saved merged 16-bit weights -> {merged_dir}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="english-coach",
@@ -213,6 +220,13 @@ def build_parser() -> argparse.ArgumentParser:
     compare_cmd.add_argument("--format", choices=("markdown", "json"), default="markdown")
     compare_cmd.add_argument("--band-source", choices=("target", "reference"), default="target")
     compare_cmd.set_defaults(handler=handle_compare)
+
+    train_cmd = subparsers.add_parser("train")
+    train_cmd.add_argument("--config", type=Path, required=True)
+    train_cmd.add_argument("--train", type=Path, required=True)
+    train_cmd.add_argument("--eval", type=Path, required=True)
+    train_cmd.add_argument("--predictions-out", type=Path, default=None)
+    train_cmd.set_defaults(handler=handle_train)
 
     return parser
 

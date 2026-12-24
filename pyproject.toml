@@ -22,6 +22,17 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+train = [
+  "unsloth",
+  "trl",
+  "datasets",
+  "accelerate",
+  "bitsandbytes",
+  "peft",
+  "torch",
+]
+
 [dependency-groups]
 dev = [
   "pytest>=8.0",
