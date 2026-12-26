@@ -16,7 +16,7 @@ from .evaluate import (
 )
 from .io import read_jsonl, write_jsonl
 from .sanitizer import load_clean_pools, sanitize_blueprints
-from .train import load_run_config, train_and_merge
+from .train import export_litertlm, load_run_config, train_and_merge
 from .validator import find_split_leakage, validate_file
 
 
@@ -146,6 +146,12 @@ def handle_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def handle_export(args: argparse.Namespace) -> int:
+    bundle = export_litertlm(args.model, args.output_dir, load_run_config(args.config), not args.no_manifest)
+    print(f"Exported LiteRT-LM bundle -> {bundle}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="english-coach",
@@ -227,6 +233,13 @@ def build_parser() -> argparse.ArgumentParser:
     train_cmd.add_argument("--eval", type=Path, required=True)
     train_cmd.add_argument("--predictions-out", type=Path, default=None)
     train_cmd.set_defaults(handler=handle_train)
+
+    export_cmd = subparsers.add_parser("export")
+    export_cmd.add_argument("--config", type=Path, required=True)
+    export_cmd.add_argument("--model", type=Path, required=True)
+    export_cmd.add_argument("--output-dir", type=Path, required=True)
+    export_cmd.add_argument("--no-manifest", action="store_true")
+    export_cmd.set_defaults(handler=handle_export)
 
     return parser
 

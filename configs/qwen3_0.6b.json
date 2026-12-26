@@ -39,5 +39,12 @@
     "load_in_4bit": true,
     "output_dir": "checkpoints",
     "merged_dir": "merged_16bit"
+  },
+  "export": {
+    "quantization_recipe": "dynamic_wi4b32_afp32",
+    "cache_length": 4096,
+    "bundle_litert_lm": true,
+    "output_filename": "qwen3-0.6b-english-coach-int4.litertlm",
+    "recommended_ram_gb": "4 GB+"
   }
 }

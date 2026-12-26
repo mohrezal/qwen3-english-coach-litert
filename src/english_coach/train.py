@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -167,3 +171,74 @@ def train_and_merge(
         )
 
     return merged_dir
+
+
+def build_export_command(
+    model_path: str | Path,
+    output_dir: str | Path,
+    export_config: dict[str, Any],
+    python_executable: str | None = None,
+) -> list[str]:
+    return [
+        python_executable or sys.executable,
+        "-m",
+        "litert_torch.cli",
+        "export_hf",
+        f"--model={model_path}",
+        f"--output_dir={output_dir}",
+        f"--quantization_recipe={export_config['quantization_recipe']}",
+        f"--cache_length={export_config['cache_length']}",
+        f"--bundle_litert_lm={export_config['bundle_litert_lm']}",
+    ]
+
+
+def compute_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file_handle:
+        while chunk := file_handle.read(chunk_size):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def write_release_manifest(bundle_path: Path, config: dict[str, Any], manifest_path: Path) -> dict[str, Any]:
+    export_config = config["export"]
+    manifest = {
+        "name": config["name"],
+        "base_model": config["base_model"],
+        "license": config.get("license", "apache-2.0"),
+        "filename": bundle_path.name,
+        "bytes": bundle_path.stat().st_size,
+        "sha256": compute_sha256(bundle_path),
+        "quantization_recipe": export_config["quantization_recipe"],
+        "cache_length": export_config["cache_length"],
+        "recommended_ram": export_config["recommended_ram_gb"],
+        "enable_thinking": bool(config["training"]["enable_thinking"]),
+    }
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def export_litertlm(
+    model_path: Path,
+    output_dir: Path,
+    config: dict[str, Any],
+    write_manifest: bool = True,
+) -> Path:
+    build_dir = output_dir / "_litertlm_build"
+    build_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run(build_export_command(model_path, build_dir, config["export"]), check=True)
+
+    generated = build_dir / "model.litertlm"
+    if not generated.exists():
+        raise FileNotFoundError(f"Expected LiteRT-LM bundle not found at {generated}")
+
+    final_bundle = output_dir / config["export"]["output_filename"]
+    output_dir.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(generated), str(final_bundle))
+    shutil.rmtree(build_dir, ignore_errors=True)
+
+    if write_manifest:
+        write_release_manifest(final_bundle, config, output_dir / f"{final_bundle.stem}.manifest.json")
+
+    return final_bundle

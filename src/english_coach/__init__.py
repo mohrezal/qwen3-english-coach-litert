@@ -23,7 +23,15 @@ from .prompts import (
     get_system_prompt,
 )
 from .sanitizer import sanitize_blueprints
-from .train import build_sft_args, load_run_config, train_and_merge
+from .train import (
+    build_export_command,
+    build_sft_args,
+    compute_sha256,
+    export_litertlm,
+    load_run_config,
+    train_and_merge,
+    write_release_manifest,
+)
 from .validator import find_split_leakage, is_parseable_schema, validate_file, validate_row
 
 __version__ = "0.1.0"
@@ -40,15 +48,18 @@ __all__ = [
     "build_blueprints",
     "build_chat_row",
     "build_course_prompt",
+    "build_export_command",
     "build_generation_prompt",
     "build_phrase_prompt",
     "build_rubric_prompt",
     "build_sft_args",
     "compare_predictions",
+    "compute_sha256",
     "create_generator",
     "curate_blueprints",
     "curate_shard",
     "evaluate_predictions",
+    "export_litertlm",
     "find_split_leakage",
     "get_system_prompt",
     "is_parseable_schema",
@@ -63,4 +74,5 @@ __all__ = [
     "write_blueprints",
     "write_jsonl",
     "write_jsonl_atomic",
+    "write_release_manifest",
 ]

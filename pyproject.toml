@@ -32,6 +32,13 @@ train = [
   "peft",
   "torch",
 ]
+export = [
+  "litert-torch",
+  "ai-edge-litert",
+  "ai-edge-quantizer",
+  "huggingface_hub",
+  "tokenizers",
+]
 
 [dependency-groups]
 dev = [
