@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,6 +52,17 @@ class TestTrain(unittest.TestCase):
         self.assertEqual(manifest["sha256"], expected_sha)
         self.assertEqual(manifest["bytes"], len(b"litertlm-test-bytes"))
         self.assertTrue(manifest_exists)
+
+    def test_notebooks_when_inspected_contains_single_parameterized_notebook(self) -> None:
+        files = list((REPO_ROOT / "notebooks").glob("*.ipynb"))
+        notebook = json.loads(files[0].read_text(encoding="utf-8"))
+        code = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
+
+        self.assertEqual([path.name for path in files], ["train_and_export.ipynb"])
+        self.assertEqual(notebook["nbformat"], 4)
+        self.assertIn('"0.6b"', code)
+        self.assertIn('"1.7b"', code)
+        self.assertIn("MODEL_PRESET", code)
 
 
 if __name__ == "__main__":
