@@ -77,7 +77,9 @@ def parse_sse_stream(lines: Iterable[str | bytes]) -> tuple[str, dict[str, int]]
     usage_data: dict[str, Any] = {}
 
     for raw_line in lines:
-        line = raw_line.decode("utf-8", errors="replace") if isinstance(raw_line, bytes) else raw_line
+        line = (
+            raw_line.decode("utf-8", errors="replace") if isinstance(raw_line, bytes) else raw_line
+        )
         stripped = line.strip()
         if not stripped or not stripped.startswith("data:"):
             continue
@@ -104,7 +106,9 @@ def parse_sse_stream(lines: Iterable[str | bytes]) -> tuple[str, dict[str, int]]
         "calls": 1,
         "prompt_tokens": int(usage_data.get("prompt_tokens") or 0),
         "completion_tokens": int(usage_data.get("completion_tokens") or 0),
-        "reasoning_tokens": int(details.get("reasoning_tokens") or usage_data.get("reasoning_tokens") or 0),
+        "reasoning_tokens": int(
+            details.get("reasoning_tokens") or usage_data.get("reasoning_tokens") or 0
+        ),
     }
     return "".join(chunks), usage
 
@@ -145,19 +149,34 @@ def post_json_with_retry(
             message = summarize_error_body(read_http_error_body(error))
             if error.code == 429:
                 if attempt >= max_retries:
-                    raise RuntimeError(f"HTTP 429 quota exhausted after {max_retries} retries: {message}") from error
+                    raise RuntimeError(
+                        f"HTTP 429 quota exhausted after {max_retries} retries: {message}"
+                    ) from error
                 header = error.headers.get("Retry-After") if error.headers else None
                 wait = parse_retry_after(header, min(60.0, 2.0 ** (attempt + 2)))
-                logger.warning("Rate limit hit. status=429 retry_after=%.1fs attempt=%d/%d", wait, attempt + 1, max_retries)
+                logger.warning(
+                    "Rate limit hit. status=429 retry_after=%.1fs attempt=%d/%d",
+                    wait,
+                    attempt + 1,
+                    max_retries,
+                )
                 sleep_fn(wait)
                 last_error = error
                 continue
 
             if error.code in (500, 502, 503, 504):
                 if attempt >= max_retries:
-                    raise RuntimeError(f"HTTP {error.code} persisted after {max_retries} retries: {message}") from error
+                    raise RuntimeError(
+                        f"HTTP {error.code} persisted after {max_retries} retries: {message}"
+                    ) from error
                 wait = min(60.0, 2.0 ** (attempt + 1))
-                logger.warning("Transient HTTP error. status=%d retry_after=%.1fs attempt=%d/%d", error.code, wait, attempt + 1, max_retries)
+                logger.warning(
+                    "Transient HTTP error. status=%d retry_after=%.1fs attempt=%d/%d",
+                    error.code,
+                    wait,
+                    attempt + 1,
+                    max_retries,
+                )
                 sleep_fn(wait)
                 last_error = error
                 continue
@@ -165,9 +184,17 @@ def post_json_with_retry(
             raise RuntimeError(f"HTTP {error.code}: {message}") from error
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
             if attempt >= max_retries:
-                raise RuntimeError(f"Network error persisted after {max_retries} retries: {error}") from error
+                raise RuntimeError(
+                    f"Network error persisted after {max_retries} retries: {error}"
+                ) from error
             wait = min(60.0, 2.0 ** (attempt + 1))
-            logger.warning("Network error. retry_after=%.1fs attempt=%d/%d error=%s", wait, attempt + 1, max_retries, error)
+            logger.warning(
+                "Network error. retry_after=%.1fs attempt=%d/%d error=%s",
+                wait,
+                attempt + 1,
+                max_retries,
+                error,
+            )
             sleep_fn(wait)
             last_error = error
 
@@ -255,7 +282,9 @@ def generate_with_openai(
         "calls": 1,
         "prompt_tokens": int(usage_data.get("prompt_tokens") or 0),
         "completion_tokens": int(usage_data.get("completion_tokens") or 0),
-        "reasoning_tokens": int(details.get("reasoning_tokens") or usage_data.get("reasoning_tokens") or 0),
+        "reasoning_tokens": int(
+            details.get("reasoning_tokens") or usage_data.get("reasoning_tokens") or 0
+        ),
     }
     return text, usage
 
@@ -274,7 +303,9 @@ def create_generator(
     env_name = api_key_env or ("GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY")
     key = (api_key if api_key is not None else os.environ.get(env_name, "")).strip()
     if not key:
-        raise ValueError(f"Missing environment variable {env_name}. Export it before running curate.")
+        raise ValueError(
+            f"Missing environment variable {env_name}. Export it before running curate."
+        )
 
     if provider == "gemini":
         url = base_url or "https://generativelanguage.googleapis.com/v1beta"
@@ -351,8 +382,14 @@ def payload_to_chat_row(
     assistant = assistant.strip()
 
     if task == TASK_COURSE_GEN:
-        user = build_course_prompt(blueprint["decks"], blueprint["terms"], enable_thinking=enable_thinking)
-        meta = {"level": blueprint["level"], "setting": blueprint["setting"], "tone": blueprint["tone"]}
+        user = build_course_prompt(
+            blueprint["decks"], blueprint["terms"], enable_thinking=enable_thinking
+        )
+        meta = {
+            "level": blueprint["level"],
+            "setting": blueprint["setting"],
+            "tone": blueprint["tone"],
+        }
         return build_chat_row(row_id, task, user, assistant, meta=meta), errors
 
     if task == TASK_FREE_SPEAK_EVAL:
@@ -364,7 +401,11 @@ def payload_to_chat_row(
         clean_transcript = re.sub(r"\s+", " ", transcript).strip()
         measured_words = count_words(clean_transcript)
         reported_words = payload.get("wordCount")
-        word_count = reported_words if isinstance(reported_words, int) and abs(reported_words - measured_words) <= 5 else measured_words
+        word_count = (
+            reported_words
+            if isinstance(reported_words, int) and abs(reported_words - measured_words) <= 5
+            else measured_words
+        )
         fillers = payload.get("fillerCount")
         pauses = payload.get("pauseCount")
         filler_count = fillers if isinstance(fillers, int) and fillers >= 0 else 0
@@ -379,7 +420,9 @@ def payload_to_chat_row(
             pause_count=pause_count,
         )
         meta = {"targetBand": blueprint["targetBand"], "topicTitle": blueprint["topicTitle"]}
-        return build_chat_row(row_id, task, user, normalize_band_integers(assistant), meta=meta), errors
+        return build_chat_row(
+            row_id, task, user, normalize_band_integers(assistant), meta=meta
+        ), errors
 
     if task == TASK_PHRASE_COACH:
         partner = payload.get("partnerSetup")
@@ -481,7 +524,9 @@ def fetch_chunks(
                 usage = merge_usage(usage, chunk_usage)
             except (ValueError, json.JSONDecodeError) as error:
                 for blueprint in chunk:
-                    prior_errors[str(blueprint["id"])] = [f"invalid JSON array from provider: {error}"]
+                    prior_errors[str(blueprint["id"])] = [
+                        f"invalid JSON array from provider: {error}"
+                    ]
         return payloads, usage
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -497,7 +542,9 @@ def fetch_chunks(
                 usage = merge_usage(usage, chunk_usage)
             except (ValueError, json.JSONDecodeError) as error:
                 for blueprint in chunk:
-                    prior_errors[str(blueprint["id"])] = [f"invalid JSON array from provider: {error}"]
+                    prior_errors[str(blueprint["id"])] = [
+                        f"invalid JSON array from provider: {error}"
+                    ]
 
     return payloads, usage
 
@@ -546,7 +593,9 @@ def curate_shard(
             for task, items in grouped.items()
             for start in range(0, len(items), chunk_size)
         ]
-        payloads, attempt_usage = fetch_chunks(generator_fn, shard_id, chunks, prior_errors, max_workers)
+        payloads, attempt_usage = fetch_chunks(
+            generator_fn, shard_id, chunks, prior_errors, max_workers
+        )
         usage = merge_usage(usage, attempt_usage)
 
         next_pending: list[dict[str, Any]] = []
@@ -558,13 +607,17 @@ def curate_shard(
                 next_pending.append(blueprint)
                 continue
 
-            row, conversion_errors = payload_to_chat_row(blueprint, payload, enable_thinking=enable_thinking)
+            row, conversion_errors = payload_to_chat_row(
+                blueprint, payload, enable_thinking=enable_thinking
+            )
             if conversion_errors or row is None:
                 prior_errors[row_id] = conversion_errors
                 next_pending.append(blueprint)
                 continue
 
-            validation_errors = validate_row(row, existing_sentences=seen_sentences, existing_ids=seen_ids)
+            validation_errors = validate_row(
+                row, existing_sentences=seen_sentences, existing_ids=seen_ids
+            )
             if validation_errors:
                 prior_errors[row_id] = validation_errors
                 next_pending.append(blueprint)

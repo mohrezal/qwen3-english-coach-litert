@@ -30,10 +30,15 @@ class TestPrompts(unittest.TestCase):
         with self.assertRaises(ValueError):
             get_system_prompt("unknown_task")
 
-    def test_build_course_prompt_when_definitions_long_truncates_and_disables_thinking(self) -> None:
+    def test_build_course_prompt_when_definitions_long_truncates_and_disables_thinking(
+        self,
+    ) -> None:
         decks = ["Daily Phrases", "  "]
         terms = [
-            {"term": "community", "definition": "a group of people who share a common idea or interest. extra"},
+            {
+                "term": "community",
+                "definition": "a group of people who share a common idea or interest. extra",
+            },
             {"term": "report"},
         ]
 

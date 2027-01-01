@@ -111,7 +111,9 @@ def build_rubric_prompt(
     ]
 
     if word_count > 0:
-        lines.append(f"Measured facts: {word_count} words, {pause_count} pauses, {filler_count} fillers.")
+        lines.append(
+            f"Measured facts: {word_count} words, {pause_count} pauses, {filler_count} fillers."
+        )
 
     lines.extend(
         [

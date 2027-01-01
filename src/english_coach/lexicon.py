@@ -107,11 +107,23 @@ SPEAKING_TOPICS: tuple[tuple[str, str], ...] = (
 FLAW_PROFILES: tuple[tuple[float, int, str], ...] = (
     (4.0, 22, "very short undeveloped answer, missing verbs/articles, basic repetitive words"),
     (4.5, 42, "missing articles (a/the), wrong verb tense, basic repetitive vocabulary"),
-    (5.0, 58, "wrong prepositions (in/on/at), subject-verb agreement slips, repeated simple adjectives"),
+    (
+        5.0,
+        58,
+        "wrong prepositions (in/on/at), subject-verb agreement slips, repeated simple adjectives",
+    ),
     (5.5, 72, "accurate simple sentences, awkward attempts at complex clauses, frequent fillers"),
     (6.0, 88, "mostly clear ideas, 2-3 literal collocations or tense drifts, minor article slips"),
-    (6.5, 102, "good fluency with occasional unnatural phrasing and slightly vague verbs (make/do/get)"),
-    (7.0, 118, "flexible grammar and strong coherence, 1-2 minor word-choice or preposition tweaks"),
+    (
+        6.5,
+        102,
+        "good fluency with occasional unnatural phrasing and slightly vague verbs (make/do/get)",
+    ),
+    (
+        7.0,
+        118,
+        "flexible grammar and strong coherence, 1-2 minor word-choice or preposition tweaks",
+    ),
     (7.5, 128, "natural idiomatic phrasing with only subtle register or conciseness refinements"),
     (8.0, 138, "highly natural, precise vocabulary, near error-free complex structures"),
 )

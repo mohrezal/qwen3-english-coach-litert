@@ -33,7 +33,9 @@ def handle_validate(args: argparse.Namespace) -> int:
     reports = [validate_file(path) for path in args.paths]
     total = sum(report["total_rows"] for report in reports)
     passed = sum(report["passed_rows"] for report in reports)
-    errors = [f"{Path(report['path']).name}: {error}" for report in reports for error in report["errors"]]
+    errors = [
+        f"{Path(report['path']).name}: {error}" for report in reports for error in report["errors"]
+    ]
 
     if errors:
         print(f"FAILED: {len(errors)} error(s) across {total} row(s) ({passed} passed):")
@@ -70,7 +72,9 @@ def handle_sanitize(args: argparse.Namespace) -> int:
     train_rows = read_jsonl(args.train)
     eval_rows = read_jsonl(args.eval)
     pools = load_clean_pools(args.vocab, args.phrases)
-    clean_train, clean_eval, report = sanitize_blueprints(train_rows, eval_rows, pools, seed=args.seed)
+    clean_train, clean_eval, report = sanitize_blueprints(
+        train_rows, eval_rows, pools, seed=args.seed
+    )
 
     train_out = args.train_out or args.train
     eval_out = args.eval_out or args.eval
@@ -120,8 +124,14 @@ def handle_curate(args: argparse.Namespace) -> int:
 
 
 def handle_evaluate(args: argparse.Namespace) -> int:
-    report = evaluate_predictions(args.predictions, args.reference, args.label, band_source=args.band_source)
-    output = json.dumps(report, indent=2) if args.format == "json" else render_evaluation_markdown(report)
+    report = evaluate_predictions(
+        args.predictions, args.reference, args.label, band_source=args.band_source
+    )
+    output = (
+        json.dumps(report, indent=2)
+        if args.format == "json"
+        else render_evaluation_markdown(report)
+    )
     print(output)
     return 0
 
@@ -135,19 +145,27 @@ def handle_compare(args: argparse.Namespace) -> int:
         args.tuned_label,
         band_source=args.band_source,
     )
-    output = json.dumps(comparison, indent=2) if args.format == "json" else render_comparison_markdown(comparison)
+    output = (
+        json.dumps(comparison, indent=2)
+        if args.format == "json"
+        else render_comparison_markdown(comparison)
+    )
     print(output)
     return 0
 
 
 def handle_train(args: argparse.Namespace) -> int:
-    merged_dir = train_and_merge(load_run_config(args.config), args.train, args.eval, args.predictions_out)
+    merged_dir = train_and_merge(
+        load_run_config(args.config), args.train, args.eval, args.predictions_out
+    )
     print(f"Saved merged 16-bit weights -> {merged_dir}")
     return 0
 
 
 def handle_export(args: argparse.Namespace) -> int:
-    bundle = export_litertlm(args.model, args.output_dir, load_run_config(args.config), not args.no_manifest)
+    bundle = export_litertlm(
+        args.model, args.output_dir, load_run_config(args.config), not args.no_manifest
+    )
     print(f"Exported LiteRT-LM bundle -> {bundle}")
     return 0
 
@@ -195,7 +213,11 @@ def build_parser() -> argparse.ArgumentParser:
     curate_cmd.add_argument("--blueprints", type=Path, required=True)
     curate_cmd.add_argument("--output-dir", type=Path, required=True)
     curate_cmd.add_argument("--split", default="train")
-    curate_cmd.add_argument("--provider", choices=("gemini", "openai", "openrouter", "openai-compatible"), default="gemini")
+    curate_cmd.add_argument(
+        "--provider",
+        choices=("gemini", "openai", "openrouter", "openai-compatible"),
+        default="gemini",
+    )
     curate_cmd.add_argument("--model", default="gemini-2.5-flash")
     curate_cmd.add_argument("--base-url", default=None)
     curate_cmd.add_argument("--api-key-env", default=None)

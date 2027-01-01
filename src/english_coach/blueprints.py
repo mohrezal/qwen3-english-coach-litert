@@ -51,8 +51,7 @@ def load_seed_pools(vocab_path: Path, phrases_path: Path) -> dict[str, list[dict
         raise ValueError(f"Phrase seed file {phrases_path} contains no usable terms.")
 
     buckets = {
-        level: [item for item in vocab if item["band"] == level] or list(vocab)
-        for level in LEVELS
+        level: [item for item in vocab if item["band"] == level] or list(vocab) for level in LEVELS
     }
     return {
         "A2": buckets["A2"],
@@ -151,7 +150,9 @@ def make_speaking_blueprint(
             "flawProfile": flaw,
         }
 
-    raise RuntimeError(f"Could not generate non-overlapping free_speak_eval blueprint {blueprint_id}")
+    raise RuntimeError(
+        f"Could not generate non-overlapping free_speak_eval blueprint {blueprint_id}"
+    )
 
 
 def make_phrase_blueprint(

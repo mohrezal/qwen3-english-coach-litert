@@ -159,14 +159,33 @@ class TestCurate(unittest.TestCase):
             "terms": [{"term": "harbor", "definition": "sheltered water where ships dock"}],
         }
         replies = [
-            json.dumps([{"id": "course-1", "assistantOutput": "TITLE: Coffee Shop\n1. Let us meet near the station today."}]),
-            json.dumps([{"id": "course-1", "assistantOutput": "TITLE: Quiet Harbor Walk\n1. We walked past the quiet harbor before dinner."}]),
+            json.dumps(
+                [
+                    {
+                        "id": "course-1",
+                        "assistantOutput": "TITLE: Coffee Shop\n1. Let us meet near the station today.",
+                    }
+                ]
+            ),
+            json.dumps(
+                [
+                    {
+                        "id": "course-1",
+                        "assistantOutput": "TITLE: Quiet Harbor Walk\n1. We walked past the quiet harbor before dinner.",
+                    }
+                ]
+            ),
         ]
         prompts: list[str] = []
 
         def fake_generator(prompt: str) -> tuple[str, dict[str, int]]:
             prompts.append(prompt)
-            return replies.pop(0), {"calls": 1, "prompt_tokens": 10, "completion_tokens": 20, "reasoning_tokens": 0}
+            return replies.pop(0), {
+                "calls": 1,
+                "prompt_tokens": 10,
+                "completion_tokens": 20,
+                "reasoning_tokens": 0,
+            }
 
         with tempfile.TemporaryDirectory() as temp_dir:
             first = curate_shard(

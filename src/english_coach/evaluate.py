@@ -77,7 +77,9 @@ def evaluate_predictions(
     rows = read_jsonl(predictions_path)
     references: dict[str, dict[str, Any]] = {}
     if reference_path is not None:
-        references = {str(row["id"]): row for row in read_jsonl(reference_path) if row.get("id") is not None}
+        references = {
+            str(row["id"]): row for row in read_jsonl(reference_path) if row.get("id") is not None
+        }
 
     seen_sentences: set[str] = set()
     seen_ids: set[str] = set()
@@ -142,7 +144,10 @@ def evaluate_predictions(
         "band_mae": round(mae, 2) if mae is not None else None,
         "band_count": len(band_diffs),
         "by_task": by_task,
-        "top_errors": [{"reason": reason, "count": count} for reason, count in error_counts.most_common(max_error_buckets)],
+        "top_errors": [
+            {"reason": reason, "count": count}
+            for reason, count in error_counts.most_common(max_error_buckets)
+        ],
     }
 
 
@@ -154,7 +159,9 @@ def compare_predictions(
     tuned_label: str = "Fine-tuned",
     band_source: str = "target",
 ) -> dict[str, Any]:
-    baseline = evaluate_predictions(baseline_path, reference_path, baseline_label, band_source=band_source)
+    baseline = evaluate_predictions(
+        baseline_path, reference_path, baseline_label, band_source=band_source
+    )
     tuned = evaluate_predictions(tuned_path, reference_path, tuned_label, band_source=band_source)
     band_delta = None
     if tuned["band_mae"] is not None and baseline["band_mae"] is not None:
@@ -190,10 +197,14 @@ def render_evaluation_markdown(report: dict[str, Any]) -> str:
     for task in VALID_TASKS:
         metrics = report["by_task"].get(task)
         if metrics:
-            lines.append(f"| {task} (Strict) | {metrics['strict_rate']:.1f}% | {metrics['strict_pass']}/{metrics['total']} |")
+            lines.append(
+                f"| {task} (Strict) | {metrics['strict_rate']:.1f}% | {metrics['strict_pass']}/{metrics['total']} |"
+            )
 
     if report["band_mae"] is not None:
-        lines.append(f"| Band MAE (lower is better) | {report['band_mae']:.2f} | n={report['band_count']} |")
+        lines.append(
+            f"| Band MAE (lower is better) | {report['band_mae']:.2f} | n={report['band_count']} |"
+        )
 
     if report["top_errors"]:
         lines.extend(["", "Top strict-validation error buckets:"])
@@ -231,6 +242,8 @@ def render_comparison_markdown(comparison: dict[str, Any]) -> str:
     if baseline["band_mae"] is not None and tuned["band_mae"] is not None:
         mae_delta = tuned["band_mae"] - baseline["band_mae"]
         sign = "+" if mae_delta > 0 else ""
-        lines.append(f"| **Band MAE** *(lower is better)* | {baseline['band_mae']:.2f} | **{tuned['band_mae']:.2f}** | **{sign}{mae_delta:.2f}** |")
+        lines.append(
+            f"| **Band MAE** *(lower is better)* | {baseline['band_mae']:.2f} | **{tuned['band_mae']:.2f}** | **{sign}{mae_delta:.2f}** |"
+        )
 
     return "\n".join(lines)

@@ -12,7 +12,9 @@ SAMPLE_PHRASES = REPO_ROOT / "examples" / "seeds" / "phrases.json"
 
 
 class TestBlueprints(unittest.TestCase):
-    def test_build_blueprints_when_same_seed_produces_identical_non_overlapping_splits(self) -> None:
+    def test_build_blueprints_when_same_seed_produces_identical_non_overlapping_splits(
+        self,
+    ) -> None:
         kwargs = {
             "seed": 42,
             "eval_course": 6,

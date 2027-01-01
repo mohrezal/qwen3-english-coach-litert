@@ -44,8 +44,12 @@ class TestValidator(unittest.TestCase):
     def test_is_definition_copied_when_overlap_high_returns_true(self) -> None:
         definition = "period seven days starting sunday"
 
-        self.assertTrue(is_definition_copied(definition, "A week is a period of seven days starting on Sunday."))
-        self.assertFalse(is_definition_copied(definition, "The movie stayed in theaters for a whole week."))
+        self.assertTrue(
+            is_definition_copied(definition, "A week is a period of seven days starting on Sunday.")
+        )
+        self.assertFalse(
+            is_definition_copied(definition, "The movie stayed in theaters for a whole week.")
+        )
 
     def test_validate_row_when_course_valid_returns_no_errors(self) -> None:
         user = build_course_prompt(
@@ -95,7 +99,9 @@ class TestValidator(unittest.TestCase):
             "Grammar | like eat pasta -> like eating pasta | Like takes a gerund or infinitive here.\n"
             "Grammar | on friday night -> on Friday nights | Use plural for repeated weekly habits."
         )
-        row = build_chat_row("rubric-1", TASK_FREE_SPEAK_EVAL, user, assistant, meta={"targetBand": 5.0})
+        row = build_chat_row(
+            "rubric-1", TASK_FREE_SPEAK_EVAL, user, assistant, meta={"targetBand": 5.0}
+        )
 
         errors = validate_row(row)
         parseable, _ = is_parseable_schema(row)
@@ -117,7 +123,9 @@ class TestValidator(unittest.TestCase):
             "UPGRADES:\n"
             "Grammar | i hide my laptop -> I hide my laptop | sounds better"
         )
-        row = build_chat_row("rubric-bad", TASK_FREE_SPEAK_EVAL, user, assistant, meta={"targetBand": 5.0})
+        row = build_chat_row(
+            "rubric-bad", TASK_FREE_SPEAK_EVAL, user, assistant, meta={"targetBand": 5.0}
+        )
 
         error_text = "\n".join(validate_row(row))
 
@@ -136,12 +144,18 @@ class TestValidator(unittest.TestCase):
             "BETTER: I want to get out of the hotel early tomorrow."
         )
         invalid_output = (
-            "USED: YES\n"
-            "FEEDBACK: Great job!\n"
-            "BETTER: I want to leave the hotel early tomorrow."
+            "USED: YES\nFEEDBACK: Great job!\nBETTER: I want to leave the hotel early tomorrow."
         )
-        valid_row = build_chat_row("phrase-1", TASK_PHRASE_COACH, user, valid_output, meta={"caseType": "awkward_grammar"})
-        invalid_row = build_chat_row("phrase-2", TASK_PHRASE_COACH, user, invalid_output, meta={"caseType": "awkward_grammar"})
+        valid_row = build_chat_row(
+            "phrase-1", TASK_PHRASE_COACH, user, valid_output, meta={"caseType": "awkward_grammar"}
+        )
+        invalid_row = build_chat_row(
+            "phrase-2",
+            TASK_PHRASE_COACH,
+            user,
+            invalid_output,
+            meta={"caseType": "awkward_grammar"},
+        )
 
         valid_errors = validate_row(valid_row)
         invalid_text = "\n".join(validate_row(invalid_row))
@@ -153,7 +167,9 @@ class TestValidator(unittest.TestCase):
 
     def test_validate_file_when_sentences_duplicate_reports_failure(self) -> None:
         user = build_course_prompt(["Daily"], [{"term": "harbor"}])
-        assistant = "TITLE: Quiet Harbor Evening\n1. The ferry docked safely near the harbor tonight."
+        assistant = (
+            "TITLE: Quiet Harbor Evening\n1. The ferry docked safely near the harbor tonight."
+        )
         first = build_chat_row("dup-1", TASK_COURSE_GEN, user, assistant)
         second = build_chat_row("dup-2", TASK_COURSE_GEN, user, assistant)
 
@@ -172,21 +188,54 @@ class TestValidator(unittest.TestCase):
         rubric_user = build_rubric_prompt("Work", "Q?", "same transcript here", word_count=3)
         phrase_user = build_phrase_prompt("ask out", "Q?", "hello")
         train_rows = [
-            build_chat_row("train-1", TASK_COURSE_GEN, course_user, "TITLE: Harbor View\n1. Ferry docked at harbor."),
-            build_chat_row("train-2", TASK_FREE_SPEAK_EVAL, rubric_user, "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain."),
-            build_chat_row("train-3", TASK_PHRASE_COACH, phrase_user, "USED: YES\nFEEDBACK: Clear.\nBETTER: I will ask her out tonight.", meta={"targetTerm": "ask out", "caseType": "natural_correct"}),
+            build_chat_row(
+                "train-1",
+                TASK_COURSE_GEN,
+                course_user,
+                "TITLE: Harbor View\n1. Ferry docked at harbor.",
+            ),
+            build_chat_row(
+                "train-2",
+                TASK_FREE_SPEAK_EVAL,
+                rubric_user,
+                "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain.",
+            ),
+            build_chat_row(
+                "train-3",
+                TASK_PHRASE_COACH,
+                phrase_user,
+                "USED: YES\nFEEDBACK: Clear.\nBETTER: I will ask her out tonight.",
+                meta={"targetTerm": "ask out", "caseType": "natural_correct"},
+            ),
         ]
         eval_rows = [
-            build_chat_row("eval-1", TASK_COURSE_GEN, course_user, "TITLE: Another View\n1. Ferry left harbor."),
-            build_chat_row("eval-2", TASK_FREE_SPEAK_EVAL, rubric_user, "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain."),
-            build_chat_row("eval-3", TASK_PHRASE_COACH, phrase_user, "USED: YES\nFEEDBACK: Clear.\nBETTER: Let us ask him out today.", meta={"targetTerm": "ask out", "caseType": "natural_correct"}),
+            build_chat_row(
+                "eval-1", TASK_COURSE_GEN, course_user, "TITLE: Another View\n1. Ferry left harbor."
+            ),
+            build_chat_row(
+                "eval-2",
+                TASK_FREE_SPEAK_EVAL,
+                rubric_user,
+                "GRA_BAND: 5\nLR_BAND: 5\nVERDICT: Ok.\nUPGRADES:\nGrammar | same -> similar | Explain.",
+            ),
+            build_chat_row(
+                "eval-3",
+                TASK_PHRASE_COACH,
+                phrase_user,
+                "USED: YES\nFEEDBACK: Clear.\nBETTER: Let us ask him out today.",
+                meta={"targetTerm": "ask out", "caseType": "natural_correct"},
+            ),
         ]
 
         with tempfile.TemporaryDirectory() as temp_dir:
             train_path = Path(temp_dir) / "train.jsonl"
             eval_path = Path(temp_dir) / "eval.jsonl"
-            train_path.write_text("\n".join(json.dumps(row) for row in train_rows) + "\n", encoding="utf-8")
-            eval_path.write_text("\n".join(json.dumps(row) for row in eval_rows) + "\n", encoding="utf-8")
+            train_path.write_text(
+                "\n".join(json.dumps(row) for row in train_rows) + "\n", encoding="utf-8"
+            )
+            eval_path.write_text(
+                "\n".join(json.dumps(row) for row in eval_rows) + "\n", encoding="utf-8"
+            )
 
             leaks = find_split_leakage(train_path, eval_path)
 

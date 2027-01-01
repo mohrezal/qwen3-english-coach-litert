@@ -36,7 +36,9 @@ class TestTrain(unittest.TestCase):
     def test_build_export_command_and_manifest_when_called_matches_recipe(self) -> None:
         config = load_run_config(REPO_ROOT / "configs" / "qwen3_0.6b.json")
 
-        command = build_export_command("/tmp/merged", "/tmp/out", config["export"], python_executable="python3")
+        command = build_export_command(
+            "/tmp/merged", "/tmp/out", config["export"], python_executable="python3"
+        )
         with tempfile.TemporaryDirectory() as temp_dir:
             bundle = Path(temp_dir) / config["export"]["output_filename"]
             bundle.write_bytes(b"litertlm-test-bytes")
@@ -56,7 +58,9 @@ class TestTrain(unittest.TestCase):
     def test_notebooks_when_inspected_contains_single_parameterized_notebook(self) -> None:
         files = list((REPO_ROOT / "notebooks").glob("*.ipynb"))
         notebook = json.loads(files[0].read_text(encoding="utf-8"))
-        code = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code")
+        code = "\n".join(
+            "".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"
+        )
 
         self.assertEqual([path.name for path in files], ["train_and_export.ipynb"])
         self.assertEqual(notebook["nbformat"], 4)

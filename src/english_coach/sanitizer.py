@@ -43,7 +43,13 @@ def load_clean_pools(vocab_path: Path, phrases_path: Path) -> dict[str, list[dic
             continue
         raw_def = item.get("definition")
         definition = (str(raw_def).strip()[:45] or None) if raw_def else None
-        vocab.append({"term": term, "definition": definition, "source": str(item.get("source", "core-vocab"))})
+        vocab.append(
+            {
+                "term": term,
+                "definition": definition,
+                "source": str(item.get("source", "core-vocab")),
+            }
+        )
 
     phrases: list[dict[str, Any]] = []
     for item in raw_phrases:
@@ -55,7 +61,9 @@ def load_clean_pools(vocab_path: Path, phrases_path: Path) -> dict[str, list[dic
             continue
         if FLAGGED_TERM_PATTERN.search(term):
             continue
-        phrases.append({"term": term, "definition": None, "source": str(item.get("source", "phrases"))})
+        phrases.append(
+            {"term": term, "definition": None, "source": str(item.get("source", "phrases"))}
+        )
 
     return {"vocab": vocab, "phrases": phrases}
 
@@ -92,7 +100,9 @@ def sanitize_split(
     seed: int,
 ) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
     rng = random.Random(seed)
-    cursors = {name: (rng.randint(0, len(items) - 1) if items else 0) for name, items in pools.items()}
+    cursors = {
+        name: (rng.randint(0, len(items) - 1) if items else 0) for name, items in pools.items()
+    }
     sanitized = copy.deepcopy(rows)
     forbidden = other_split_terms | collect_split_terms(sanitized)
     changes: list[tuple[str, str, str]] = []
@@ -142,12 +152,18 @@ def sanitize_blueprints(
     pools: dict[str, list[dict[str, Any]]],
     seed: int = 202612,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
-    clean_train, train_changes = sanitize_split(train_rows, pools, collect_split_terms(eval_rows), seed)
-    clean_eval, eval_changes = sanitize_split(eval_rows, pools, collect_split_terms(clean_train), seed + 1)
+    clean_train, train_changes = sanitize_split(
+        train_rows, pools, collect_split_terms(eval_rows), seed
+    )
+    clean_eval, eval_changes = sanitize_split(
+        eval_rows, pools, collect_split_terms(clean_train), seed + 1
+    )
 
     train_flagged = count_flagged_terms(clean_train)
     eval_flagged = count_flagged_terms(clean_eval)
-    id_overlap = len({str(row["id"]) for row in clean_train} & {str(row["id"]) for row in clean_eval})
+    id_overlap = len(
+        {str(row["id"]) for row in clean_train} & {str(row["id"]) for row in clean_eval}
+    )
 
     report = {
         "train_replacements": tuple(train_changes),

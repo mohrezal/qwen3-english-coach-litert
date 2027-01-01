@@ -48,7 +48,9 @@ def normalize_text(text: str) -> str:
 def expand_word_forms(word: str) -> frozenset[str]:
     lower = word.lower()
     forms = set(IRREGULAR_VERBS.get(lower, ()))
-    forms.update({lower, f"{lower}s", f"{lower}es", f"{lower}ed", f"{lower}d", f"{lower}ing", f"{lower}ies"})
+    forms.update(
+        {lower, f"{lower}s", f"{lower}es", f"{lower}ed", f"{lower}d", f"{lower}ing", f"{lower}ies"}
+    )
 
     if lower.endswith("e") and len(lower) > 2:
         forms.add(f"{lower[:-1]}ing")
@@ -151,7 +153,9 @@ def extract_course_sentences(row: dict[str, Any]) -> list[str]:
     if len(messages) < 3:
         return []
 
-    lines = [line.strip() for line in str(messages[2].get("content", "")).splitlines() if line.strip()]
+    lines = [
+        line.strip() for line in str(messages[2].get("content", "")).splitlines() if line.strip()
+    ]
     sentences: list[str] = []
 
     for line in lines[1:]:
@@ -249,7 +253,9 @@ def validate_course_gen(
     title = title_match.group(1).strip()
     is_quoted = len(title) >= 2 and title[0] in "\"'" and title[-1] in "\"'"
     if title.endswith((".", "!", "?")) or is_quoted:
-        errors.append(f"{row_id}: TITLE must not end with punctuation or be wrapped in quotes: {title!r}")
+        errors.append(
+            f"{row_id}: TITLE must not end with punctuation or be wrapped in quotes: {title!r}"
+        )
 
     title_words = count_words(title)
     if not (2 <= title_words <= 8):
@@ -261,7 +267,9 @@ def validate_course_gen(
         return errors
 
     seen = set(existing_sentences)
-    for index, (line, (term, definition)) in enumerate(zip(item_lines, vocab), start=1):
+    for index, (line, (term, definition)) in enumerate(
+        zip(item_lines, vocab, strict=True), start=1
+    ):
         match = NUMBERED_PATTERN.match(line)
         if not match or int(match.group(1)) != index:
             errors.append(f"{row_id}: line {index} must begin with '{index}. ', got {line!r}")
@@ -275,11 +283,15 @@ def validate_course_gen(
 
         words = count_words(sentence)
         if not (6 <= words <= 12):
-            errors.append(f"{row_id}: line {index} word count {words} outside [6, 12]: {sentence!r}")
+            errors.append(
+                f"{row_id}: line {index} word count {words} outside [6, 12]: {sentence!r}"
+            )
         if not contains_target_term(term, sentence):
             errors.append(f"{row_id}: line {index} missing target term {term!r}: {sentence!r}")
         if is_definition_copied(definition, sentence):
-            errors.append(f"{row_id}: line {index} appears to copy definition {definition!r}: {sentence!r}")
+            errors.append(
+                f"{row_id}: line {index} appears to copy definition {definition!r}: {sentence!r}"
+            )
 
         normalized = normalize_text(sentence)
         if normalized in seen:
@@ -309,9 +321,13 @@ def validate_upgrade_line(
     norm_improved = normalize_text(improved)
 
     if not norm_original or norm_original not in norm_transcript:
-        errors.append(f"{row_id}: upgrade {index} ORIGINAL not verbatim in transcript: {original!r}")
+        errors.append(
+            f"{row_id}: upgrade {index} ORIGINAL not verbatim in transcript: {original!r}"
+        )
     if norm_original and norm_original == norm_improved:
-        errors.append(f"{row_id}: upgrade {index} IMPROVED makes no change from ORIGINAL: {original!r}")
+        errors.append(
+            f"{row_id}: upgrade {index} IMPROVED makes no change from ORIGINAL: {original!r}"
+        )
     if not ALLOWED_SPOKEN_PATTERN.match(improved):
         errors.append(f"{row_id}: upgrade {index} IMPROVED has disallowed chars: {improved!r}")
     if count_words(improved) > 14:
@@ -356,7 +372,9 @@ def validate_free_speak(
     elif isinstance(target_band, (int, float)):
         average = (grammar + lexical) / 2.0
         if abs(average - target_band) > 1.5:
-            errors.append(f"{row_id}: band avg {average:.1f} drifts >1.5 from targetBand {target_band}")
+            errors.append(
+                f"{row_id}: band avg {average:.1f} drifts >1.5 from targetBand {target_band}"
+            )
 
     verdict_match = next((m for line in lines if (m := VERDICT_PATTERN.match(line))), None)
     if not verdict_match:
@@ -382,7 +400,9 @@ def validate_free_speak(
         return errors
 
     if isinstance(target_band, (int, float)) and target_band <= 6.0 and len(upgrade_lines) < 2:
-        errors.append(f"{row_id}: targetBand {target_band} requires at least 2 UPGRADES, got {len(upgrade_lines)}")
+        errors.append(
+            f"{row_id}: targetBand {target_band} requires at least 2 UPGRADES, got {len(upgrade_lines)}"
+        )
 
     for index, line in enumerate(upgrade_lines, start=1):
         errors.extend(validate_upgrade_line(row_id, index, line, norm_transcript))
@@ -567,9 +587,7 @@ def find_split_leakage(train_path: Path, eval_path: Path) -> list[str]:
     train_transcripts = {
         key for row in train_rows if (key := extract_transcript_key(row)) is not None
     }
-    train_phrase_keys = {
-        key for row in train_rows if (key := extract_phrase_key(row)) is not None
-    }
+    train_phrase_keys = {key for row in train_rows if (key := extract_phrase_key(row)) is not None}
 
     leaks: list[str] = []
     for row in read_jsonl(eval_path):
@@ -578,7 +596,10 @@ def find_split_leakage(train_path: Path, eval_path: Path) -> list[str]:
             leaks.append(f"id overlap: {row_id}")
 
         messages = row.get("messages") or []
-        if len(messages) >= 2 and normalize_text(str(messages[1].get("content", ""))) in train_prompts:
+        if (
+            len(messages) >= 2
+            and normalize_text(str(messages[1].get("content", ""))) in train_prompts
+        ):
             leaks.append(f"prompt overlap: {row_id}")
 
         course_sig = extract_course_signature(row)

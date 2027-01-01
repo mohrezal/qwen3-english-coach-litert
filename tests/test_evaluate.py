@@ -25,7 +25,9 @@ from english_coach.prompts import (
 class TestEvaluate(unittest.TestCase):
     def test_compare_predictions_when_tuned_fixes_all_rows_computes_exact_deltas(self) -> None:
         course_user = build_course_prompt(["Daily"], [{"term": "harbor"}])
-        rubric_user = build_rubric_prompt("Work", "How do you focus?", "i like work with quiet music in morning", word_count=8)
+        rubric_user = build_rubric_prompt(
+            "Work", "How do you focus?", "i like work with quiet music in morning", word_count=8
+        )
         phrase_user = build_phrase_prompt("ask out", "Did he call?", "he wanted ask her outside")
 
         baseline_rows = [
@@ -46,7 +48,12 @@ class TestEvaluate(unittest.TestCase):
             ),
         ]
         tuned_rows = [
-            build_chat_row("course-1", TASK_COURSE_GEN, course_user, "TITLE: Quiet Harbor Walk\n1. We met near the quiet harbor after work."),
+            build_chat_row(
+                "course-1",
+                TASK_COURSE_GEN,
+                course_user,
+                "TITLE: Quiet Harbor Walk\n1. We met near the quiet harbor after work.",
+            ),
             build_chat_row(
                 "rubric-1",
                 TASK_FREE_SPEAK_EVAL,
@@ -66,11 +73,17 @@ class TestEvaluate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             baseline_path = Path(temp_dir) / "baseline.jsonl"
             tuned_path = Path(temp_dir) / "tuned.jsonl"
-            baseline_path.write_text("\n".join(json.dumps(row) for row in baseline_rows) + "\n", encoding="utf-8")
-            tuned_path.write_text("\n".join(json.dumps(row) for row in tuned_rows) + "\n", encoding="utf-8")
+            baseline_path.write_text(
+                "\n".join(json.dumps(row) for row in baseline_rows) + "\n", encoding="utf-8"
+            )
+            tuned_path.write_text(
+                "\n".join(json.dumps(row) for row in tuned_rows) + "\n", encoding="utf-8"
+            )
 
             baseline_report = evaluate_predictions(baseline_path, label="Base")
-            comparison = compare_predictions(baseline_path, tuned_path, baseline_label="Base", tuned_label="Tuned")
+            comparison = compare_predictions(
+                baseline_path, tuned_path, baseline_label="Base", tuned_label="Tuned"
+            )
 
         comparison_md = render_comparison_markdown(comparison)
         single_md = render_evaluation_markdown(baseline_report)

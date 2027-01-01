@@ -62,7 +62,9 @@ def load_training_libraries() -> tuple[Any, Any, Any, Any, Any]:
     return torch, Dataset, SFTConfig, SFTTrainer, FastLanguageModel
 
 
-def format_chat_texts(rows: list[dict[str, Any]], tokenizer: Any, enable_thinking: bool) -> list[str]:
+def format_chat_texts(
+    rows: list[dict[str, Any]], tokenizer: Any, enable_thinking: bool
+) -> list[str]:
     return [
         tokenizer.apply_chat_template(
             row["messages"],
@@ -101,7 +103,9 @@ def generate_eval_predictions(
         with torch.inference_mode():
             generated = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
 
-        reply = tokenizer.decode(generated[0][inputs.input_ids.shape[1] :], skip_special_tokens=True).strip()
+        reply = tokenizer.decode(
+            generated[0][inputs.input_ids.shape[1] :], skip_special_tokens=True
+        ).strip()
         predictions.append(
             {
                 "id": row["id"],
@@ -144,8 +148,12 @@ def train_and_merge(
         random_state=int(training["seed"]),
     )
 
-    train_dataset = dataset_cls.from_dict({"text": format_chat_texts(read_jsonl(train_path), tokenizer, enable_thinking)})
-    eval_dataset = dataset_cls.from_dict({"text": format_chat_texts(read_jsonl(eval_path), tokenizer, enable_thinking)})
+    train_dataset = dataset_cls.from_dict(
+        {"text": format_chat_texts(read_jsonl(train_path), tokenizer, enable_thinking)}
+    )
+    eval_dataset = dataset_cls.from_dict(
+        {"text": format_chat_texts(read_jsonl(eval_path), tokenizer, enable_thinking)}
+    )
 
     trainer = sft_trainer_cls(
         model=model,
@@ -200,7 +208,9 @@ def compute_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
     return digest.hexdigest()
 
 
-def write_release_manifest(bundle_path: Path, config: dict[str, Any], manifest_path: Path) -> dict[str, Any]:
+def write_release_manifest(
+    bundle_path: Path, config: dict[str, Any], manifest_path: Path
+) -> dict[str, Any]:
     export_config = config["export"]
     manifest = {
         "name": config["name"],
@@ -239,6 +249,8 @@ def export_litertlm(
     shutil.rmtree(build_dir, ignore_errors=True)
 
     if write_manifest:
-        write_release_manifest(final_bundle, config, output_dir / f"{final_bundle.stem}.manifest.json")
+        write_release_manifest(
+            final_bundle, config, output_dir / f"{final_bundle.stem}.manifest.json"
+        )
 
     return final_bundle

@@ -29,7 +29,9 @@ class TestCLI(unittest.TestCase):
         self.assertIn("VALID: 200/200 rows passed", output)
 
     def test_validate_when_train_and_eval_checked_reports_no_leakage(self) -> None:
-        lines = [line for line in EVAL_DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
+        lines = [
+            line for line in EVAL_DATASET.read_text(encoding="utf-8").splitlines() if line.strip()
+        ]
         midpoint = len(lines) // 2
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -38,7 +40,9 @@ class TestCLI(unittest.TestCase):
             temp_train.write_text("\n".join(lines[:midpoint]) + "\n", encoding="utf-8")
             temp_eval.write_text("\n".join(lines[midpoint:]) + "\n", encoding="utf-8")
 
-            code, output = self.run_cli(["validate", str(temp_train), str(temp_eval), "--eval-file", str(temp_eval)])
+            code, output = self.run_cli(
+                ["validate", str(temp_train), str(temp_eval), "--eval-file", str(temp_eval)]
+            )
 
         self.assertEqual(code, 0)
         self.assertIn("NO LEAKAGE", output)
@@ -100,7 +104,9 @@ class TestCLI(unittest.TestCase):
 
     def test_evaluate_and_compare_when_json_format_selected_return_valid_json(self) -> None:
         eval_code, eval_output = self.run_cli(["evaluate", str(EVAL_DATASET), "--format", "json"])
-        cmp_code, cmp_output = self.run_cli(["compare", str(EVAL_DATASET), str(EVAL_DATASET), "--format", "json"])
+        cmp_code, cmp_output = self.run_cli(
+            ["compare", str(EVAL_DATASET), str(EVAL_DATASET), "--format", "json"]
+        )
 
         report = json.loads(eval_output)
         comparison = json.loads(cmp_output)
