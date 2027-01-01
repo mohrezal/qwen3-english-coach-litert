@@ -36,7 +36,7 @@ jobs:
           repo_id = os.environ["HF_REPO_ID"]
 
           file_mappings = [
-              ("hf/README.md", "README.md"),
+              ("README.md", "README.md"),
               ("LICENSE", "LICENSE"),
               ("pyproject.toml", "pyproject.toml"),
               ("data/eval.jsonl", "data/eval.jsonl"),
