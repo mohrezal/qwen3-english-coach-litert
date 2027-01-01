@@ -27,17 +27,11 @@ The models handle everyday sentence drills, rubric-based transcript feedback,
 and phrase-usage checks on-device. The prompts request plain-text responses with
 thinking mode disabled (`/no_think` and `enable_thinking=False`).
 
-## Release History
-
-- **2027-01-01 (`v1.0`)** — The release adds this updated model card and an
-  Android quickstart for both INT4 model files.
-  [Versioned model card](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
-
-The original Hugging Face upload dates the public release of the model files.
-
 ---
 
 ## Model Files
+
+Model release `v1.0` was published on January 1, 2027.
 
 | File | Base Model | Quantization | Cache | Size | SHA-256 | Recommended RAM |
 |---|---|---|---:|---:|---|---:|

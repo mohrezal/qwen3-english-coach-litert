@@ -2,19 +2,11 @@
 
 This repository contains the training and export pipeline and held-out
 evaluation dataset for Qwen3 English Coach.
-[Model files and Android quickstart on Hugging Face](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+[Model card and Android quickstart on Hugging Face](https://huggingface.co/mohrezal/qwen3-english-coach-litert).
 
 The `Qwen3-0.6B` and `Qwen3-1.7B` fine-tunes are designed to give spoken-English
 feedback offline. The prompts request plain-text responses with thinking mode
 disabled (`/no_think` and `enable_thinking=False`).
-
-## Release History
-
-- **2027-01-01 (`v1.0`)** — The release adds updated documentation and an
-  Android quickstart for both INT4 model files.
-  [Versioned model card](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
-
-The Hugging Face upload record dates the public release of the model files.
 
 ## Tasks
 
@@ -78,7 +70,8 @@ They do not measure official IELTS exam accuracy.
 
 ### Published Model Files
 
-[Download the `v1.0` model files](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+Model release `v1.0` was published on January 1, 2027.
+[Download the versioned model files](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
 
 | File | Base Model | Quantization | Size | SHA-256 | Recommended RAM |
 | --- | --- | --- | ---: | --- | ---: |
