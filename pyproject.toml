@@ -46,6 +46,9 @@ dev = [
   "ruff>=0.6",
 ]
 
+[project.urls]
+Models = "https://huggingface.co/mohrezal/qwen3-english-coach-litert"
+
 [project.scripts]
 english-coach = "english_coach.cli:main"
 

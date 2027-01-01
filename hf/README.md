@@ -1,5 +1,7 @@
 ---
 license: apache-2.0
+library_name: litert-lm
+pipeline_tag: text-generation
 language:
   - en
 base_model:
@@ -21,7 +23,17 @@ tags:
 
 Compact, offline-capable English speaking coach models fine-tuned from **Qwen3-0.6B** and **Qwen3-1.7B** and exported as quantized `.litertlm` INT4 bundles.
 
-**Goal:** Deliver calm, strict, and structured spoken-English coaching — everyday sentence drills, rubric-based transcript feedback, and natural phrase-usage checks — locally on device without cloud latency, accounts, or API cost. Both models run with thinking mode disabled (`/no_think` / `enable_thinking=False`) to return fast, deterministic plain-text outputs with no markdown fences or reasoning tags.
+The models handle everyday sentence drills, rubric-based transcript feedback,
+and phrase-usage checks on-device. The prompts request plain-text responses with
+thinking mode disabled (`/no_think` and `enable_thinking=False`).
+
+## Release History
+
+- **2027-01-01 (`v1.0`)** — The release adds this updated model card and an
+  Android quickstart for both INT4 model files.
+  [Versioned model card](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+
+The original Hugging Face upload dates the public release of the model files.
 
 ---
 
@@ -32,17 +44,32 @@ Compact, offline-capable English speaking coach models fine-tuned from **Qwen3-0
 | `qwen3-0.6b-english-coach-int4.litertlm` | `Qwen/Qwen3-0.6B` | `dynamic_wi4b32_afp32` (INT4 block-32 weights, FP32 activations) | 4096 | 343,670,784 bytes (~328 MB) | `b6f223d3e3c66201892c870a07d48f396133a77b6d2de9dc5f0aa22de271dd9e` | 4 GB+ |
 | `qwen3-1.7b-english-coach-int4.litertlm` | `Qwen/Qwen3-1.7B` | `dynamic_wi4b32_afp32` (INT4 block-32 weights, FP32 activations) | 4096 | 976,404,480 bytes (~931 MB) | `8f89636efa2f6fbd13f4f1f3036b0d46a3fd518a6f77ba4d675d43e3964a4111` | 6–8 GB+ |
 
-### Download After Publication
-
-Once the model bundles are published, use these commands.
+### Download via CLI
 
 ```bash
 # Download the 0.6B (Lite) model
-hf download mohrezal/qwen3-english-coach-litert qwen3-0.6b-english-coach-int4.litertlm --local-dir .
+hf download mohrezal/qwen3-english-coach-litert qwen3-0.6b-english-coach-int4.litertlm --revision v1.0 --local-dir .
 
 # Download the 1.7B (Standard) model
-hf download mohrezal/qwen3-english-coach-litert qwen3-1.7b-english-coach-int4.litertlm --local-dir .
+hf download mohrezal/qwen3-english-coach-litert qwen3-1.7b-english-coach-int4.litertlm --revision v1.0 --local-dir .
 ```
+
+Compare the downloaded file with the SHA-256 in the table using
+`shasum -a 256 <file>` on macOS or `sha256sum <file>` on Linux.
+
+### Try a Model on Android
+
+1. Install Google AI Edge Gallery on your phone.
+   [Google AI Edge Gallery](https://github.com/google-ai-edge/gallery).
+2. Save one `.litertlm` file from the `v1.0` release to your phone's Downloads
+   folder. Start with `0.6B` for the smaller download.
+   [Versioned model files](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+3. In Gallery, tap **+**, choose the local file, and import it as a text model.
+   Open the imported model and try a prompt from the templates below.
+   [Google's local model import guide](https://github.com/google-ai-edge/gallery/wiki/6.-Importing-Local-Models-%28optional%29).
+
+Compatibility and available inference settings depend on the device, Gallery
+version, and runtime backend.
 
 ### Recommended Inference Settings
 
@@ -54,7 +81,10 @@ hf download mohrezal/qwen3-english-coach-litert qwen3-1.7b-english-coach-int4.li
 
 ## Improvement Over Base Qwen3
 
-Evaluated greedily (`do_sample=False`, `enable_thinking=False`) on a locked 200-row held-out split covering all three coaching tasks (80 sentence generation, 80 spoken rubric evaluation, 40 phrase usage coaching):
+Evaluated greedily (`do_sample=False`, `enable_thinking=False`) on a synthetic
+200-row held-out split covering the three coaching tasks (80 sentence generation,
+80 spoken rubric evaluation, 40 phrase usage coaching). DeepSeek generated the
+evaluation rows. The exact DeepSeek checkpoint and generation date are unverified.
 
 | Metric | Base `0.6B` | Fine-tuned `0.6B` | Δ (`0.6B`) | Base `1.7B` | Fine-tuned `1.7B` | Δ (`1.7B`) |
 |---|---:|---:|---:|---:|---:|---:|

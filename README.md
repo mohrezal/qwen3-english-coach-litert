@@ -1,8 +1,20 @@
 # Qwen3 English Coach
 
-Qwen3 English Coach is a project to build an offline spoken-English coach
-using the Qwen3-0.6B and Qwen3-1.7B base models. The prompts request plain-text
-responses with thinking mode disabled (`/no_think` and `enable_thinking=False`).
+This repository contains the training and export pipeline and held-out
+evaluation dataset for Qwen3 English Coach.
+[Model files and Android quickstart on Hugging Face](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+
+The `Qwen3-0.6B` and `Qwen3-1.7B` fine-tunes are designed to give spoken-English
+feedback offline. The prompts request plain-text responses with thinking mode
+disabled (`/no_think` and `enable_thinking=False`).
+
+## Release History
+
+- **2027-01-01 (`v1.0`)** — The release adds updated documentation and an
+  Android quickstart for both INT4 model files.
+  [Versioned model card](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
+
+The Hugging Face upload record dates the public release of the model files.
 
 ## Tasks
 
@@ -33,7 +45,8 @@ The code runs in five steps.
 
 ## Dataset
 
-The repository includes the held-out evaluation dataset generated with DeepSeek.
+The repository includes a held-out synthetic evaluation dataset generated with
+DeepSeek. The exact checkpoint and generation date are unverified.
 
 | Split | File | Rows | Tasks |
 | --- | --- | ---: | --- |
@@ -63,7 +76,9 @@ The `data/eval.jsonl` split is synthetic data from DeepSeek, so these numbers
 measure format rules, text checks, and score match against the target rubric.
 They do not measure official IELTS exam accuracy.
 
-### Model Files Prepared for Release
+### Published Model Files
+
+[Download the `v1.0` model files](https://huggingface.co/mohrezal/qwen3-english-coach-litert/tree/v1.0).
 
 | File | Base Model | Quantization | Size | SHA-256 | Recommended RAM |
 | --- | --- | --- | ---: | --- | ---: |
@@ -232,8 +247,9 @@ Add a write-scoped Hugging Face token as a GitHub Actions secret named
 When `HF_TOKEN` is set, the workflow sends one commit to
 `mohrezal/qwen3-english-coach-litert` with `hf/README.md` (as `README.md`),
 `LICENSE`, `pyproject.toml`, `data/eval.jsonl`, `configs/`, `notebooks/`, and
-`src/english_coach/`. The sync uploads code, evaluation data, and documentation.
-When `HF_TOKEN` is not set, the workflow skips the upload and exits cleanly.
+`src/english_coach/`. Existing `.litertlm` model files on Hugging Face stay
+untouched. When `HF_TOKEN` is not set, the workflow skips the upload and exits
+cleanly.
 
 ## License
 
