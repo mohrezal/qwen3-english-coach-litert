@@ -382,16 +382,10 @@ ln -sf ../../hooks/pre-commit .git/hooks/pre-commit
 
 ## Hugging Face Sync
 
-The workflow in `.github/workflows/sync-hf.yml` runs on every push to `main`.
-Add a write-scoped Hugging Face token as a GitHub Actions secret named
-`HF_TOKEN` in the repository settings.
-
-When `HF_TOKEN` is set, the workflow sends one commit to
-`mohrezal/qwen3-english-coach-litert` with the root `README.md`,
-`LICENSE`, `pyproject.toml`, `data/eval.jsonl`, `configs/`, `notebooks/`, and
-`src/english_coach/`. Existing `.litertlm` model files on Hugging Face stay
-untouched. When `HF_TOKEN` is not set, the workflow skips the upload and exits
-cleanly.
+Every push to `main` syncs `README.md` and `SHA256SUMS` to Hugging Face.
+The workflow uses a repository-scoped Trusted Publisher restricted to `main`
+and `.github/workflows/sync-hf.yml`.
+[Hugging Face model repository](https://huggingface.co/mohrezal/qwen3-english-coach-litert).
 
 ## Limitations
 
